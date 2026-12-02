@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -120,7 +121,8 @@ namespace DisplayDimmer
 
         private Button _settingsBtn;
         private Button _filterBtn;
-        private Border _filterBackdrop;
+        private Popup _filterPopup;
+        private DateTime _filterPopupClosedUtc = DateTime.MinValue;
         private Border _filterMenuOverlay;
         private Border _toastBar;
         private TextBlock _toastText;
@@ -525,13 +527,6 @@ namespace DisplayDimmer
             };
             _toastBar.Child = _toastText;
 
-            _filterBackdrop = new Border
-            {
-                Background = Brushes.Transparent,
-                Visibility = Visibility.Collapsed
-            };
-            _filterBackdrop.MouseLeftButtonDown += delegate { CloseFilterMenu(); };
-
             _filterMenuOverlay = new Border
             {
                 CornerRadius = new CornerRadius(9),
@@ -539,25 +534,43 @@ namespace DisplayDimmer
                 BorderBrush = new SolidColorBrush(_pal.ControlBorder),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(12, 10, 12, 10),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 28, 18, 0),
                 MinWidth = 178,
-                Visibility = Visibility.Collapsed,
+                Margin = new Thickness(6),
                 Effect = new DropShadowEffect
                 {
                     Color = Colors.Black,
-                    BlurRadius = 16,
+                    BlurRadius = 14,
                     ShadowDepth = 3,
                     Opacity = 0.45
                 }
             };
+            _filterMenuOverlay.Resources = Resources;
+
+            if (_filterPopup != null)
+            {
+                _filterPopup.IsOpen = false;
+            }
+            _filterPopup = new Popup
+            {
+                AllowsTransparency = true,
+                StaysOpen = false,
+                Focusable = false,
+                PlacementTarget = _filterBtn,
+                Placement = PlacementMode.Custom,
+                Child = _filterMenuOverlay,
+                CustomPopupPlacementCallback = delegate(Size popupSize, Size targetSize, Point offset)
+                {
+                    double x = targetSize.Width - popupSize.Width + 6;
+                    double y = targetSize.Height - 2;
+                    return new CustomPopupPlacement[] { new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.Horizontal) };
+                }
+            };
+            _filterPopup.Closed += delegate { _filterPopupClosedUtc = DateTime.UtcNow; };
 
             Grid cardContentHost = new Grid();
             cardContentHost.Children.Add(cardStack);
             cardContentHost.Children.Add(_toastBar);
-            cardContentHost.Children.Add(_filterBackdrop);
-            cardContentHost.Children.Add(_filterMenuOverlay);
+            cardContentHost.Children.Add(_filterPopup);
 
             _cardBorder.Child = cardContentHost;
             Grid animatedHost = new Grid();
@@ -1964,21 +1977,22 @@ namespace DisplayDimmer
 
         private void CloseFilterMenu()
         {
-            if (_filterBackdrop != null) _filterBackdrop.Visibility = Visibility.Collapsed;
-            if (_filterMenuOverlay != null) _filterMenuOverlay.Visibility = Visibility.Collapsed;
+            if (_filterPopup != null && _filterPopup.IsOpen) _filterPopup.IsOpen = false;
         }
 
         private void ToggleFilterMenu()
         {
-            if (_filterMenuOverlay == null) return;
-            if (_filterMenuOverlay.Visibility == Visibility.Visible)
+            if (_filterPopup == null || _filterMenuOverlay == null) return;
+            if (_filterPopup.IsOpen)
             {
-                CloseFilterMenu();
+                _filterPopup.IsOpen = false;
                 return;
             }
+            if ((DateTime.UtcNow - _filterPopupClosedUtc).TotalMilliseconds < 220) return;
             RebuildFilterMenuContent();
-            if (_filterBackdrop != null) _filterBackdrop.Visibility = Visibility.Visible;
-            _filterMenuOverlay.Visibility = Visibility.Visible;
+            _filterMenuOverlay.Resources = Resources;
+            _filterPopup.PlacementTarget = _filterBtn;
+            _filterPopup.IsOpen = true;
         }
 
         private void RebuildFilterMenuContent()
@@ -2022,7 +2036,7 @@ namespace DisplayDimmer
         {
             CheckBox cb = new CheckBox
             {
-                Style = (Style)Resources["DarkCheckBox"],
+                Style = (Style)Resources["ModernCheckBox"],
                 IsChecked = isChecked,
                 Content = label,
                 Foreground = new SolidColorBrush(_pal.TextPrimary),
@@ -2091,9 +2105,10 @@ namespace DisplayDimmer
                 {
                     if (_trayIcon != null)
                     {
-                        System.Drawing.Icon oldIcon = _trayIcon.Icon;
-                        _trayIcon.Icon = IconFactory.CreateTrayIcon(32);
-                        if (oldIcon != null) oldIcon.Dispose();
+                        // Never dispose shared Icon instances returned by IconFactory.GetCachedBrightnessTrayIcon
+                        _lastTrayRays = -1;
+                        int curBright = _brightnessSlider != null ? (int)Math.Round(_brightnessSlider.Value) : 80;
+                        UpdateDynamicBrightnessIcons(curBright);
                     }
                     if (TarusPalette.NormalizeThemeId(_settings.ThemeMode) == "system")
                     {
