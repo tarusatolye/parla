@@ -2215,49 +2215,6 @@ namespace DisplayDimmer
             enhSp.Children.Add(CreateModernCheckRow(Strings.Get("UseEnhancedDimming"), _draft.UseEnhancedSoftwareDimming, delegate(bool v) { _draft.UseEnhancedSoftwareDimming = v; CommitNow(false); }));
             enhCard.Child = enhSp;
             root.Children.Add(enhCard);
-
-            Border cliCard = CreateSectionCard();
-            StackPanel cliSp = new StackPanel();
-            Grid cliHead = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-            cliHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            cliHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel cliTitles = new StackPanel();
-            cliTitles.Children.Add(new TextBlock { Text = Strings.Get("LocalAutomationTitle"), Foreground = new SolidColorBrush(_pal.TextWhite), FontSize = 13, FontWeight = FontWeights.Medium });
-            cliTitles.Children.Add(new TextBlock { Text = Strings.Get("LocalAutomationDesc"), Foreground = new SolidColorBrush(_pal.TextMuted), FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) });
-            Grid.SetColumn(cliTitles, 0);
-            cliHead.Children.Add(cliTitles);
-
-            string cliSample = "Parla.exe --set-brightness 60\r\nParla.exe --set-temp 4200\r\nParla.exe --apply-preset \"Film gecesi\"\r\nParla.exe --probe";
-            Button copyCliBtn = new Button { Content = Strings.Get("CopyCommands"), Style = (Style)Resources["PillChoiceButton"], Height = 26 };
-            copyCliBtn.Click += delegate
-            {
-                try
-                {
-                    Clipboard.SetText(cliSample);
-                    copyCliBtn.Content = Strings.Get("Copied");
-                    DispatcherTimer resetT = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.8) };
-                    resetT.Tick += delegate { resetT.Stop(); copyCliBtn.Content = Strings.Get("CopyCommands"); };
-                    resetT.Start();
-                }
-                catch { }
-            };
-            Grid.SetColumn(copyCliBtn, 1);
-            cliHead.Children.Add(copyCliBtn);
-            cliSp.Children.Add(cliHead);
-
-            cliSp.Children.Add(new TextBox
-            {
-                Style = (Style)Resources["DarkTextBox"],
-                IsReadOnly = true,
-                FontFamily = TarusPalette.MonoFont,
-                FontSize = 11.5,
-                Text = cliSample,
-                AcceptsReturn = true,
-                Padding = new Thickness(8, 6, 8, 6)
-            });
-            cliCard.Child = cliSp;
-            root.Children.Add(cliCard);
         }
 
         private void BuildGeneralAppearanceSection(StackPanel root)
