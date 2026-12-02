@@ -1,0 +1,10 @@
+dist/
+build/
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+*.user
+*.suo
+.vs/
