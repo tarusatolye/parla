@@ -3,6 +3,7 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $SrcDir = Join-Path $ProjectRoot "src"
 $AssetsDir = Join-Path $ProjectRoot "assets"
+$ScenesDir = Join-Path $AssetsDir "scenes"
 $OutDir = Join-Path $ProjectRoot "dist"
 $LogoPath = Join-Path $AssetsDir "logo.png"
 $ManifestPath = Join-Path $AssetsDir "app.manifest"
@@ -34,6 +35,7 @@ $Sources = @(
     (Join-Path $SrcDir "TarusTrayMenuRenderer.cs"),
     (Join-Path $SrcDir "ThemeResources.cs"),
     (Join-Path $SrcDir "OsdPopupWindow.cs"),
+    (Join-Path $SrcDir "TestScreenWindow.cs"),
     (Join-Path $SrcDir "SettingsWindow.cs"),
     (Join-Path $SrcDir "MainWindow.cs"),
     (Join-Path $SrcDir "Program.cs")
@@ -59,6 +61,13 @@ $CommonArgs = @(
     "/resource:$LogoPath,Parla.logo.png",
     "/out:$ExePath"
 ) + $Refs
+
+foreach ($sceneName in @("night.jpg", "daylight.jpg", "desert.jpg", "forest.jpg", "cinema.jpg", "gaming.jpg")) {
+    $sp = Join-Path $ScenesDir $sceneName
+    if (Test-Path $sp) {
+        $CommonArgs += "/resource:$sp,Parla.scenes.$sceneName"
+    }
+}
 
 Write-Host "[1/3] Compiling initial binary..."
 & $Csc @CommonArgs @Sources

@@ -54,6 +54,7 @@ namespace DisplayDimmer
         public int PendingBrightness = -1;
         public int PendingContrast = -1;
         public int PendingTemperature = -1;
+        public bool WasSubDimmed { get; set; }
 
         public DisplayDevice()
         {
@@ -176,6 +177,46 @@ namespace DisplayDimmer
                 }
             }
             return result;
+        }
+
+        public bool SyncExternalBrightnessChanges()
+        {
+            List<WmiBrightnessEntry> wmiEntries = QueryWmiBrightnessEntries();
+            if (wmiEntries == null || wmiEntries.Count == 0) return false;
+
+            bool changed = false;
+            lock (_lock)
+            {
+                foreach (DisplayDevice d in _displays)
+                {
+                    if (!d.IsEnabled || d.ControlMode != DisplayControlMode.Wmi) continue;
+                    if (Interlocked.CompareExchange(ref d.PendingBrightness, -1, -1) >= 0) continue;
+
+                    WmiBrightnessEntry matched = null;
+                    foreach (WmiBrightnessEntry e in wmiEntries)
+                    {
+                        if (!e.Active) continue;
+                        if (!string.IsNullOrEmpty(d.PnpHardwareId) &&
+                            string.Equals(e.PnpHardwareId, d.PnpHardwareId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            matched = e;
+                            break;
+                        }
+                        if (matched == null && d.IsInternal) matched = e;
+                    }
+
+                    if (matched != null)
+                    {
+                        int clamped = Math.Max(0, Math.Min(100, matched.CurrentBrightness));
+                        if (d.Brightness != clamped)
+                        {
+                            d.Brightness = clamped;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            return changed;
         }
 
         public List<DisplayDevice> ResolveTargets(string targetDisplay, DisplayDevice selectedFallback)
@@ -587,11 +628,16 @@ namespace DisplayDimmer
 
                     if (b >= 0)
                     {
+                        bool allowSubDim = _settings == null || _settings.UseEnhancedSoftwareDimming;
                         if (dev.ControlMode == DisplayControlMode.DdcCi)
                         {
                             if (WriteDdcBrightness(dev, b))
                             {
                                 anyHardwareWrite = true;
+                                if (allowSubDim && (b < 15 || dev.WasSubDimmed))
+                                {
+                                    needsGammaUpdate = true;
+                                }
                             }
                             else
                             {
@@ -605,6 +651,10 @@ namespace DisplayDimmer
                         {
                             TrySetWmiBrightness(dev.PnpHardwareId, b);
                             anyHardwareWrite = true;
+                            if (allowSubDim && (b < 15 || dev.WasSubDimmed))
+                            {
+                                needsGammaUpdate = true;
+                            }
                         }
                         else
                         {
@@ -625,16 +675,31 @@ namespace DisplayDimmer
 
                     if (needsGammaUpdate)
                     {
-                        bool swBright = (dev.ControlMode == DisplayControlMode.Software);
-                        bool swContrast = true;
                         bool enhanced = _settings == null || _settings.UseEnhancedSoftwareDimming;
+                        bool swBright = (dev.ControlMode == DisplayControlMode.Software);
+                        int effectiveBright = dev.Brightness;
+
+                        // Below 15% on hardware DDC/CI or WMI displays, smoothly deepen gamma dimming down to 48% at 0%
+                        // so 0% is noticeably darker than the monitor's own hardware minimum backlight.
+                        if (!swBright && enhanced && dev.Brightness < 15)
+                        {
+                            swBright = true;
+                            effectiveBright = 48 + (int)Math.Round((Math.Max(0, dev.Brightness) / 15.0) * 52.0);
+                            dev.WasSubDimmed = true;
+                        }
+                        else
+                        {
+                            dev.WasSubDimmed = false;
+                        }
+
+                        bool swContrast = true;
 
                         _gammaManager.ApplyVisualAdjustment(
                             dev.DeviceName,
                             dev.Bounds,
                             dev.Temperature,
                             swBright,
-                            dev.Brightness,
+                            effectiveBright,
                             swContrast,
                             dev.Contrast,
                             enhanced);

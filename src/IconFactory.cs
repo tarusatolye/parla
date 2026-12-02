@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -215,23 +216,134 @@ namespace DisplayDimmer
 
         public static Icon CreateTrayIcon(int size)
         {
-            System.Drawing.Color glyphColor = IsLightTaskbar()
-                ? System.Drawing.Color.FromArgb(255, 24, 24, 24)
-                : System.Drawing.Color.FromArgb(255, 245, 245, 245);
+            return (Icon)GetCachedBrightnessTrayIcon(100).Clone();
+        }
 
-            // Provide crisp native sizes with zero outer padding so NotifyIcon renders full-size on every DPI
-            int[] sizes = new int[] { 16, 20, 24, 32, 40, 48, 64 };
-            using (MemoryStream icoStream = BuildMultiSizeIconStream(sizes, delegate(int s)
+        private static readonly object _trayCacheLock = new object();
+        private static readonly Dictionary<string, Icon> _trayIconCache = new Dictionary<string, Icon>();
+
+        public static int GetBrightnessRayCount(int percent)
+        {
+            int p = Math.Max(0, Math.Min(100, percent));
+            if (p <= 5) return 0;
+            if (p <= 25) return 1;
+            if (p <= 45) return 2;
+            if (p <= 65) return 3;
+            if (p <= 85) return 4;
+            return 5;
+        }
+
+        public static Icon GetCachedBrightnessTrayIcon(int brightnessPercent)
+        {
+            int rays = GetBrightnessRayCount(brightnessPercent);
+            bool lightTaskbar = IsLightTaskbar();
+            string key = rays + "_" + (lightTaskbar ? "L" : "D");
+
+            lock (_trayCacheLock)
             {
-                return RenderGlyphBitmap(s, glyphColor, 0.0f);
-            }))
-            {
-                icoStream.Position = 0;
-                using (Icon temp = new Icon(icoStream))
+                Icon cached;
+                if (_trayIconCache.TryGetValue(key, out cached) && cached != null)
                 {
-                    return (Icon)temp.Clone();
+                    return cached;
+                }
+
+                System.Drawing.Color glyphColor = lightTaskbar
+                    ? System.Drawing.Color.FromArgb(255, 24, 24, 24)
+                    : System.Drawing.Color.FromArgb(255, 245, 245, 245);
+
+                // Multi-size native tray icon filling nearly full frame so it matches Windows system tray icon scale
+                int[] sizes = new int[] { 16, 20, 24, 32, 40, 48, 64 };
+                using (MemoryStream icoStream = BuildMultiSizeIconStream(sizes, delegate(int s)
+                {
+                    return RenderDynamicSunBitmap(s, glyphColor, rays);
+                }))
+                {
+                    icoStream.Position = 0;
+                    using (Icon temp = new Icon(icoStream))
+                    {
+                        cached = (Icon)temp.Clone();
+                    }
+                }
+                _trayIconCache[key] = cached;
+                return cached;
+            }
+        }
+
+        public static Bitmap RenderDynamicSunBitmap(int size, System.Drawing.Color color, int rayCount)
+        {
+            Bitmap bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.CompositingQuality = CompositingQuality.HighQuality;
+                g.Clear(System.Drawing.Color.Transparent);
+
+                float s = size;
+                // Parla signature eclipse + 5-ray sun geometry (matches logo.png)
+                float sx = s * 0.415f;
+                float sy = s * 0.50f;
+                float rs = s * 0.21f;
+
+                float ex = s * 0.695f;
+                float ey = s * 0.50f;
+                float re = s * 0.255f;
+                float rg = s * 0.308f;
+
+                if (rayCount <= 0)
+                {
+                    // Dark / 0 rays: eclipsed hollow outline only
+                    using (System.Drawing.Pen ringPen = new System.Drawing.Pen(
+                        System.Drawing.Color.FromArgb(195, color.R, color.G, color.B), Math.Max(1.4f, s * 0.085f)))
+                    {
+                        g.DrawEllipse(ringPen, ex - re * 0.92f, ey - re * 0.92f, re * 1.84f, re * 1.84f);
+                        g.DrawArc(ringPen, sx - rs, sy - rs, rs * 2f, rs * 2f, 95f, 170f);
+                    }
+                    return bmp;
+                }
+
+                // 1. Draw solid sun core on left
+                using (System.Drawing.Brush sunBrush = new SolidBrush(color))
+                {
+                    g.FillEllipse(sunBrush, sx - rs, sy - rs, rs * 2f, rs * 2f);
+                }
+
+                // 2. Carve crisp eclipse gap between sun and shadow circle
+                g.CompositingMode = CompositingMode.SourceCopy;
+                using (System.Drawing.Brush clearBrush = new SolidBrush(System.Drawing.Color.Transparent))
+                {
+                    g.FillEllipse(clearBrush, ex - rg, ey - rg, rg * 2f, rg * 2f);
+                }
+                g.CompositingMode = CompositingMode.SourceOver;
+
+                // 3. Draw solid eclipse circle on right
+                using (System.Drawing.Brush eclipseBrush = new SolidBrush(color))
+                {
+                    g.FillEllipse(eclipseBrush, ex - re, ey - re, re * 2f, re * 2f);
+                }
+
+                // 4. Draw active Parla sun rays (0..5 rays on left side: top to bottom)
+                float strokeW = Math.Max(1.5f, s * 0.09f);
+                using (System.Drawing.Pen rayPen = new System.Drawing.Pen(color, strokeW))
+                {
+                    rayPen.StartCap = LineCap.Round;
+                    rayPen.EndCap = LineCap.Round;
+
+                    double[] anglesDeg = new double[] { -90.0, -135.0, 180.0, 135.0, 90.0 };
+                    float rInner = s * 0.285f;
+                    float rOuter = s * 0.395f;
+                    int active = Math.Min(5, rayCount);
+                    for (int i = 0; i < active; i++)
+                    {
+                        double rad = anglesDeg[i] * Math.PI / 180.0;
+                        float cos = (float)Math.Cos(rad);
+                        float sin = (float)Math.Sin(rad);
+                        g.DrawLine(rayPen, sx + cos * rInner, sy + sin * rInner, sx + cos * rOuter, sy + sin * rOuter);
+                    }
                 }
             }
+            return bmp;
         }
 
         public static ImageSource CreateWpfAppIcon(int size)

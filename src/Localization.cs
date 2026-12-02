@@ -140,6 +140,31 @@ namespace DisplayDimmer
             { "ActionSetBrightnessPercent", "Parlaklık yüzdesi belirle" },
             { "ModeChangedLabel", "Mod" },
 
+            // Test screen calibration
+            { "TestScreenTitle", "Ekran kalibrasyon testi" },
+            { "TestScreenDesc", "Ön ayarlarınızı parlaklık, siyah seviyesi, kontrast ve okuma rahatlığına göre test etmek için tam ekran kalibrasyon desenini açın." },
+            { "TestScreenOpen", "Test Ekranını Aç" },
+            { "TestScreenHeader", "Parla · Ekran Kalibrasyon Testi" },
+            { "TestScreenSub", "Yukarıdaki kaydırıcıları ayarlayarak tüm ton ve okuma basamaklarını net görebildiğiniz noktayı bulun. Kapatmak için Esc tuşuna basın." },
+            { "TestScreenGrayScale", "Siyah Seviyesi ve Gri Ton Basamakları (%0 – %100)" },
+            { "TestScreenColors", "Renk ve Doygunluk Geçişleri" },
+            { "TestScreenReading", "Okunabilirlik ve Kontrast Örnekleri (Koyu / Açık)" },
+            { "TestScreenPatternAll", "Tam Kalibrasyon" },
+            { "TestScreenPatternDark", "Karanlık / Siyah" },
+            { "TestScreenPatternRead", "Okuma / Sıcaklık" },
+            { "TestScreenPatternScenes", "Sahneler / Fotoğraflar" },
+            { "TestScreenPresetsLabel", "Ön Ayar Modları:" },
+            { "TestScreenScenesTitle", "Mod ve Sahne Kalibrasyon Görselleri (16:9 HD/4K)" },
+            { "TestScreenRefChartTitle", "Tam Aralık Kalibrasyon & Renk Doğruluk Şeması" },
+            { "TestScreenPickCustomImage", "Özel Görsel Seç..." },
+            { "TestScreenClearCustomImage", "Sıfırla" },
+            { "SceneNight", "Gece · Karanlık & Yıldız Işığı" },
+            { "SceneDaylight", "Aydınlık · Gün Işığı & Beyaz Dengesi" },
+            { "SceneDesert", "Çöl · Sıcak Altın Saat" },
+            { "SceneForest", "Orman · Doğal Yeşil & Sis" },
+            { "SceneCinema", "Film · Sinematik Kontrast" },
+            { "SceneGaming", "Oyun · HDR & Keskinlik" },
+
             // General tab
             { "TabBehavior", "Davranış" },
             { "TabAppearance", "Görünüm" },
@@ -427,7 +452,32 @@ namespace DisplayDimmer
             { "StatusReset", "Levels reset" },
             { "StatusSettingsSaved", "Settings applied" },
             { "StatusPresetApplied", "Preset applied: {0}" },
-            { "StatusHotkeyError", "Some hotkeys are in use by another app" }
+            { "StatusHotkeyError", "Some hotkeys are in use by another app" },
+
+            // Test screen calibration
+            { "TestScreenTitle", "Display calibration test" },
+            { "TestScreenDesc", "Open a full-screen calibration pattern to tune presets for brightness, black levels, contrast, and reading comfort." },
+            { "TestScreenOpen", "Open Test Screen" },
+            { "TestScreenHeader", "Parla · Display Calibration Test" },
+            { "TestScreenSub", "Adjust the sliders above until every tone step and text block is clearly legible. Press Esc to close." },
+            { "TestScreenGrayScale", "Black Level & Grayscale Steps (0% – 100%)" },
+            { "TestScreenColors", "Color & Saturation Gradients" },
+            { "TestScreenReading", "Readability & Contrast Samples (Dark / Light)" },
+            { "TestScreenPatternAll", "Full Suite" },
+            { "TestScreenPatternDark", "Shadow / Black" },
+            { "TestScreenPatternRead", "Reading / Warmth" },
+            { "TestScreenPatternScenes", "Scenes / Photos" },
+            { "TestScreenPresetsLabel", "Preset Modes:" },
+            { "TestScreenScenesTitle", "Mode & Scene Calibration Photos (16:9 HD/4K)" },
+            { "TestScreenRefChartTitle", "Full-Range Reference Color & Sharpness Chart" },
+            { "TestScreenPickCustomImage", "Pick Custom Image..." },
+            { "TestScreenClearCustomImage", "Reset" },
+            { "SceneNight", "Night · Deep Shadows & Warm Lamp" },
+            { "SceneDaylight", "Daylight · Highlights & White Balance" },
+            { "SceneDesert", "Desert · Warm Golden Hour" },
+            { "SceneForest", "Forest · Natural Greens & Mist" },
+            { "SceneCinema", "Cinema · Film Contrast & Bokeh" },
+            { "SceneGaming", "Gaming · HDR Edge & Color" }
         };
 
         public static string Get(string key)

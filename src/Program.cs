@@ -187,8 +187,8 @@ namespace DisplayDimmer
             }
 
             OsdPopupWindow osd = new OsdPopupWindow(TarusPalette.Create(settings.ThemeMode, settings.AccentColorHex), settings.FlyoutOpacity);
-            osd.Measure(new Size(264, 120));
-            osd.Arrange(new Rect(0, 0, 264, 68));
+            osd.Measure(new Size(312, 84));
+            osd.Arrange(new Rect(0, 0, 312, 84));
             osd.UpdateLayout();
             osd.Close();
 

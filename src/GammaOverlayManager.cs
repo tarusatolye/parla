@@ -148,7 +148,7 @@ namespace DisplayDimmer
             KelvinToRgbMultipliers(temperatureKelvin, out rMul, out gMul, out bMul);
 
             double requestedBrightness = applySoftwareBrightness
-                ? Math.Max(0.12, Math.Min(1.0, softwareBrightnessPercent / 100.0))
+                ? Math.Max(0.06, Math.Min(1.0, softwareBrightnessPercent / 100.0))
                 : 1.0;
 
             double gammaBrightness = requestedBrightness;

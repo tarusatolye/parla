@@ -69,6 +69,13 @@ namespace DisplayDimmer
         private readonly DispatcherTimer _displayChangeDebounce;
         private readonly DispatcherTimer _displayRetryTimer;
         private readonly DispatcherTimer _saveDebounceTimer;
+        private readonly DispatcherTimer _liveSyncTimer;
+        private int _syncTickCounter;
+        private int _lastTrayRays = -1;
+        private bool _lastTrayLight;
+        private System.Windows.Shapes.Path _brightnessSunCore;
+        private System.Windows.Shapes.Ellipse _brightnessEclipseDisc;
+        private System.Windows.Shapes.Line[] _brightnessSunRays;
 
         // UI Controls
         private Border _cardBorder;
@@ -78,7 +85,6 @@ namespace DisplayDimmer
         private TextBlock _modeBadgeText;
         private Button _refreshBtn;
         private Button _minimizeBtn;
-        private Button _closeBtn;
 
         private StackPanel _displayTilesPanel;
         private readonly List<DisplayOptionItem> _displayOptions = new List<DisplayOptionItem>();
@@ -186,6 +192,10 @@ namespace DisplayDimmer
                 _saveDebounceTimer.Stop();
                 SettingsManager.Save(_settings);
             };
+
+            _liveSyncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+            _liveSyncTimer.Tick += OnLiveSyncTick;
+            _liveSyncTimer.Start();
 
             InitializeTrayIcon();
             _mouseHook.AttachTrayIcon(_trayIcon);
@@ -368,20 +378,10 @@ namespace DisplayDimmer
             _minimizeBtn.Margin = new Thickness(2, 0, 0, 0);
             _minimizeBtn.Click += delegate { CloseFilterMenu(); Hide(); };
 
-            _closeBtn = CreateVectorHeaderButton("M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5");
-            _closeBtn.Margin = new Thickness(2, 0, 0, 0);
-            _closeBtn.Click += delegate
-            {
-                CloseFilterMenu();
-                if (_settings.MinimizeToTrayOnClose && _settings.ShowTrayIcon) Hide();
-                else ExitApplication();
-            };
-
             windowBtns.Children.Add(_settingsBtn);
             windowBtns.Children.Add(_filterBtn);
             windowBtns.Children.Add(_refreshBtn);
             windowBtns.Children.Add(_minimizeBtn);
-            windowBtns.Children.Add(_closeBtn);
             Grid.SetColumn(windowBtns, 2);
             headerGrid.Children.Add(windowBtns);
             cardStack.Children.Add(headerGrid);
@@ -395,7 +395,7 @@ namespace DisplayDimmer
 
             // Brightness section
             _brightnessSection = new StackPanel();
-            _brightnessSection.Children.Add(CreateSliderHeader(out _brightnessLabel, out _brightnessValueText, delegate { _brightnessSlider.Value = 50; }));
+            _brightnessSection.Children.Add(CreateBrightnessSliderHeader(out _brightnessLabel, out _brightnessValueText, delegate { _brightnessSlider.Value = 50; }));
             _brightnessSlider = new Slider
             {
                 Style = (Style)Resources["BlueSliderStyle"],
@@ -589,6 +589,101 @@ namespace DisplayDimmer
             btn.MouseEnter += delegate { icon.Stroke = new SolidColorBrush(_pal.TextWhite); };
             btn.MouseLeave += delegate { icon.Stroke = new SolidColorBrush(_pal.TextMuted); };
             return btn;
+        }
+
+        private Grid CreateBrightnessSliderHeader(out TextBlock leftLabel, out TextBlock rightValue, Action onDoubleClick)
+        {
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel leftRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            Canvas sunCanvas = new Canvas
+            {
+                Width = 18,
+                Height = 16,
+                Margin = new Thickness(0, 0, 7, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            // Parla true eclipse-sun crescent + moon disc + 5 rays
+            _brightnessSunCore = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 7.8,4.6 A 3.4,3.4 0 1 0 7.8,11.4 A 4.6,4.6 0 0 1 7.8,4.6 Z"),
+                StrokeThickness = 0.6
+            };
+            sunCanvas.Children.Add(_brightnessSunCore);
+
+            _brightnessEclipseDisc = new System.Windows.Shapes.Ellipse
+            {
+                Width = 8.2,
+                Height = 8.2,
+                StrokeThickness = 1.2
+            };
+            Canvas.SetLeft(_brightnessEclipseDisc, 8.6);
+            Canvas.SetTop(_brightnessEclipseDisc, 3.9);
+            sunCanvas.Children.Add(_brightnessEclipseDisc);
+
+            _brightnessSunRays = new System.Windows.Shapes.Line[5];
+            double[] rayAngles = new double[] { -90.0, -135.0, 180.0, 135.0, 90.0 };
+            for (int i = 0; i < 5; i++)
+            {
+                double rad = rayAngles[i] * Math.PI / 180.0;
+                double cos = Math.Cos(rad);
+                double sin = Math.Sin(rad);
+                System.Windows.Shapes.Line ray = new System.Windows.Shapes.Line
+                {
+                    X1 = 7.2 + cos * 4.5,
+                    Y1 = 8.0 + sin * 4.5,
+                    X2 = 7.2 + cos * 6.7,
+                    Y2 = 8.0 + sin * 6.7,
+                    StrokeThickness = 1.5,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round
+                };
+                _brightnessSunRays[i] = ray;
+                sunCanvas.Children.Add(ray);
+            }
+            leftRow.Children.Add(sunCanvas);
+
+            leftLabel = new TextBlock
+            {
+                Foreground = new SolidColorBrush(_pal.TextPrimary),
+                FontSize = 13,
+                FontWeight = FontWeights.Medium,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            leftRow.Children.Add(leftLabel);
+            Grid.SetColumn(leftRow, 0);
+            g.Children.Add(leftRow);
+
+            // Tarus monospace numeric readout
+            rightValue = new TextBlock
+            {
+                Foreground = new SolidColorBrush(_pal.TextSecondary),
+                FontFamily = TarusPalette.MonoFont,
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(rightValue, 1);
+            g.Children.Add(rightValue);
+
+            if (onDoubleClick != null)
+            {
+                g.Background = Brushes.Transparent;
+                g.Cursor = Cursors.Hand;
+                g.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+                {
+                    if (e.ClickCount == 2) onDoubleClick();
+                };
+            }
+
+            return g;
         }
 
         private Grid CreateSliderHeader(out TextBlock leftLabel, out TextBlock rightValue, Action onDoubleClick)
@@ -893,7 +988,6 @@ namespace DisplayDimmer
             _titleText.Text = Strings.Get("AppTitle");
             _refreshBtn.ToolTip = Strings.Get("RefreshTooltip");
             _minimizeBtn.ToolTip = Strings.Get("MinimizeTooltip");
-            _closeBtn.ToolTip = Strings.Get("CloseTooltip");
 
             _brightnessLabel.Text = Strings.Get("Brightness");
             _contrastLabel.Text = Strings.Get("Contrast");
@@ -1228,9 +1322,116 @@ namespace DisplayDimmer
         private void UpdateSliderValueTexts()
         {
             if (_brightnessValueText == null) return;
-            _brightnessValueText.Text = string.Format("{0}%", (int)Math.Round(_brightnessSlider.Value));
+            int bright = (int)Math.Round(_brightnessSlider.Value);
+            _brightnessValueText.Text = string.Format("{0}%", bright);
             _contrastValueText.Text = Strings.FormatContrast((int)Math.Round(_contrastSlider.Value));
             _tempValueText.Text = Strings.FormatKelvin((int)Math.Round(_tempSlider.Value));
+            UpdateDynamicBrightnessIcons(bright);
+        }
+
+        private void UpdateDynamicBrightnessIcons(int brightPercent)
+        {
+            int rays = IconFactory.GetBrightnessRayCount(brightPercent);
+
+            if (_brightnessSunCore != null && _brightnessEclipseDisc != null && _brightnessSunRays != null && _pal != null)
+            {
+                Color activeColor = rays == 0 ? _pal.TextMuted : _pal.Accent;
+                Color dimColor = _pal.TextMuted;
+                _brightnessSunCore.Stroke = new SolidColorBrush(activeColor);
+                _brightnessSunCore.Fill = rays == 0
+                    ? Brushes.Transparent
+                    : new SolidColorBrush(activeColor);
+                _brightnessEclipseDisc.Stroke = new SolidColorBrush(activeColor);
+                _brightnessEclipseDisc.Fill = rays == 0
+                    ? Brushes.Transparent
+                    : new SolidColorBrush(activeColor);
+
+                for (int i = 0; i < _brightnessSunRays.Length; i++)
+                {
+                    if (_brightnessSunRays[i] == null) continue;
+                    bool on = i < rays;
+                    _brightnessSunRays[i].Stroke = new SolidColorBrush(on ? activeColor : dimColor);
+                    _brightnessSunRays[i].Opacity = on ? 1.0 : 0.16;
+                }
+            }
+
+            if (_trayIcon != null)
+            {
+                bool light = IconFactory.IsLightTaskbar();
+                if (rays != _lastTrayRays || light != _lastTrayLight)
+                {
+                    _lastTrayRays = rays;
+                    _lastTrayLight = light;
+                    _trayIcon.Icon = IconFactory.GetCachedBrightnessTrayIcon(brightPercent);
+                }
+            }
+        }
+
+        public void RefreshExternalChangesNow()
+        {
+            if (_displayManager == null) return;
+            _displayManager.SyncExternalBrightnessChanges();
+            if (Mouse.LeftButton != MouseButtonState.Pressed)
+            {
+                SyncSlidersFromSelection();
+            }
+        }
+
+        private void OnLiveSyncTick(object sender, EventArgs e)
+        {
+            if (_displayManager == null) return;
+            _syncTickCounter++;
+            if (!IsVisible && (_syncTickCounter % 4) != 0) return;
+
+            bool changed = _displayManager.SyncExternalBrightnessChanges();
+            if (changed)
+            {
+                if (IsVisible && Mouse.LeftButton != MouseButtonState.Pressed)
+                {
+                    SyncSlidersFromSelection();
+                }
+                else
+                {
+                    int pct = GetCurrentTrayBrightnessPercent();
+                    UpdateDynamicBrightnessIcons(pct);
+                    if (!IsVisible && _settings.BrieflyShowOnLevelChange)
+                    {
+                        ShowOsdPopup(
+                            OsdMetricKind.Brightness,
+                            Strings.Get("Brightness"),
+                            ResolveTargetDisplayLabel("__ALL__", null),
+                            string.Format("{0}%", pct),
+                            pct / 100.0);
+                    }
+                }
+            }
+            else if (IsVisible && IconFactory.IsLightTaskbar() != _lastTrayLight)
+            {
+                UpdateDynamicBrightnessIcons(GetCurrentTrayBrightnessPercent());
+            }
+        }
+
+        private int GetCurrentTrayBrightnessPercent()
+        {
+            DisplayOptionItem sel = _selectedDisplayOption;
+            if (sel != null)
+            {
+                if (sel.IsAllDisplays)
+                {
+                    List<DisplayDevice> enabled = _displayManager.GetEnabledDisplaysSnapshot();
+                    if (enabled.Count > 0)
+                    {
+                        int sum = 0;
+                        foreach (DisplayDevice d in enabled) sum += d.Brightness;
+                        return (int)Math.Round((double)sum / enabled.Count);
+                    }
+                }
+                else if (sel.Device != null)
+                {
+                    return sel.Device.Brightness;
+                }
+            }
+            return _brightnessSlider != null ? (int)Math.Round(_brightnessSlider.Value) : 80;
         }
 
         private void UpdateModeBadge()
@@ -1432,8 +1633,8 @@ namespace DisplayDimmer
                     {
                         List<DisplayDevice> modeTargets = _displayManager.ResolveTargets(nextMode.TargetDisplay, GetCurrentlySelectedDevice());
                         string targetLabel = ResolveTargetDisplayLabel(nextMode.TargetDisplay, modeTargets);
-                        string summary = string.Format("{0}% · {1}", nextMode.Brightness, Strings.FormatKelvin(nextMode.Temperature));
-                        ShowOsdPopup(OsdMetricKind.Mode, nextMode.Name, targetLabel, summary, nextMode.Brightness / 100.0);
+                        string detail = Strings.FormatKelvin(nextMode.Temperature) + (string.IsNullOrEmpty(targetLabel) ? "" : (" · " + targetLabel));
+                        ShowOsdPopup(OsdMetricKind.Mode, nextMode.Name, "", nextMode.Brightness + "%", detail, nextMode.Brightness / 100.0);
                     }
                 }
                 return;
@@ -1539,12 +1740,23 @@ namespace DisplayDimmer
                     ShowOsdPopup(OsdMetricKind.Temperature, Strings.Get("Temperature"), targetLabel, Strings.FormatKelvin(avgT), (avgT - 2700.0) / 7600.0);
                     break;
                 case "ResetLevels":
-                    ShowOsdPopup(OsdMetricKind.Reset, Strings.Get("ResetLevels"), targetLabel, string.Format("{0}% · {1}", avgB, Strings.FormatKelvin(avgT)), avgB / 100.0);
+                    ShowOsdPopup(
+                        OsdMetricKind.Reset,
+                        Strings.Get("ResetLevels"),
+                        "",
+                        string.Format("{0}%", avgB),
+                        Strings.FormatKelvin(avgT) + (string.IsNullOrEmpty(targetLabel) ? "" : (" · " + targetLabel)),
+                        avgB / 100.0);
                     break;
             }
         }
 
         private void ShowOsdPopup(OsdMetricKind kind, string label, string targetLabel, string valueText, double fraction)
+        {
+            ShowOsdPopup(kind, label, targetLabel, valueText, null, fraction);
+        }
+
+        private void ShowOsdPopup(OsdMetricKind kind, string label, string targetLabel, string valueText, string detailText, double fraction)
         {
             if (!_settings.BrieflyShowOnLevelChange || IsVisible) return;
             if (_osdPopup == null)
@@ -1555,7 +1767,7 @@ namespace DisplayDimmer
             {
                 _osdPopup.UpdateTheme(_pal, _settings.FlyoutOpacity);
             }
-            _osdPopup.ShowMetric(kind, label, targetLabel, valueText, fraction);
+            _osdPopup.ShowMetric(kind, label, targetLabel, valueText, detailText, fraction);
         }
 
         private void ShowToast(string message)
@@ -1570,7 +1782,9 @@ namespace DisplayDimmer
         private void InitializeTrayIcon()
         {
             _trayIcon = new Forms.NotifyIcon();
-            _trayIcon.Icon = IconFactory.CreateTrayIcon(32);
+            _lastTrayLight = IconFactory.IsLightTaskbar();
+            _lastTrayRays = 5;
+            _trayIcon.Icon = IconFactory.GetCachedBrightnessTrayIcon(100);
             _trayIcon.Text = "Parla · Tarus";
             _trayIcon.Visible = _settings.ShowTrayIcon;
 
@@ -1640,10 +1854,18 @@ namespace DisplayDimmer
             {
                 _osdPopup.Hide();
             }
+            if (_displayManager != null)
+            {
+                _displayManager.SyncExternalBrightnessChanges();
+            }
+            SyncSlidersFromSelection();
+
+            Opacity = 0;
             Show();
             WindowState = WindowState.Normal;
+            UpdateLayout();
             PositionNearTray();
-            ThemeResources.AnimateTarusEntry(_cardBorder);
+            Opacity = 1;
             Activate();
             Focus();
         }
@@ -1726,8 +1948,8 @@ namespace DisplayDimmer
             RefreshDisplays(false);
             _displayManager.ReapplySavedLevels();
             SyncSlidersFromSelection();
+            UpdateLayout();
             if (!_hasBeenPositioned) PositionNearTray();
-            ThemeResources.AnimateTarusEntry(_cardBorder);
         }
 
         private void OnDeactivated(object sender, EventArgs e)

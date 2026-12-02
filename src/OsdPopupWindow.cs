@@ -30,9 +30,11 @@ namespace DisplayDimmer
         private readonly DispatcherTimer _hideTimer;
 
         private readonly Border _card;
+        private readonly Grid _topRow;
         private readonly Path _iconPath;
         private readonly TextBlock _titleText;
         private readonly TextBlock _targetText;
+        private readonly TextBlock _detailText;
         private readonly TextBlock _valueText;
         private readonly Border _trackBorder;
         private readonly Border _fillBorder;
@@ -52,8 +54,9 @@ namespace DisplayDimmer
             Focusable = false;
             IsHitTestVisible = false;
             ResizeMode = ResizeMode.NoResize;
-            Width = 264;
-            SizeToContent = SizeToContent.Height;
+            Width = 312;
+            Height = 84;
+            SizeToContent = SizeToContent.Manual;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             FontFamily = TarusPalette.UiFont;
@@ -72,7 +75,7 @@ namespace DisplayDimmer
                 CornerRadius = new CornerRadius(10),
                 BorderThickness = new Thickness(1),
                 Margin = new Thickness(6),
-                Padding = new Thickness(13, 10, 13, 11),
+                Padding = new Thickness(13, 10, 13, 10),
                 Effect = new DropShadowEffect
                 {
                     Color = Colors.Black,
@@ -84,10 +87,10 @@ namespace DisplayDimmer
 
             StackPanel stack = new StackPanel();
 
-            Grid topRow = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _topRow = new Grid { Height = 19, Margin = new Thickness(0, 0, 0, 2) };
+            _topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             _iconPath = new Path
             {
@@ -102,31 +105,18 @@ namespace DisplayDimmer
                 Margin = new Thickness(0, 0, 8, 0)
             };
             Grid.SetColumn(_iconPath, 0);
-            topRow.Children.Add(_iconPath);
+            _topRow.Children.Add(_iconPath);
 
-            StackPanel titleCol = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center
-            };
             _titleText = new TextBlock
             {
                 FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            _targetText = new TextBlock
-            {
-                FontSize = 11,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(6, 0, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 96
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
-            titleCol.Children.Add(_titleText);
-            titleCol.Children.Add(_targetText);
-            Grid.SetColumn(titleCol, 1);
-            topRow.Children.Add(titleCol);
+            _targetText = new TextBlock { Visibility = Visibility.Collapsed };
+            Grid.SetColumn(_titleText, 1);
+            _topRow.Children.Add(_titleText);
 
             _valueText = new TextBlock
             {
@@ -134,12 +124,22 @@ namespace DisplayDimmer
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0)
+                Margin = new Thickness(12, 0, 0, 0)
             };
             Grid.SetColumn(_valueText, 2);
-            topRow.Children.Add(_valueText);
+            _topRow.Children.Add(_valueText);
 
-            stack.Children.Add(topRow);
+            stack.Children.Add(_topRow);
+
+            _detailText = new TextBlock
+            {
+                Height = 15,
+                FontSize = 11,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(23, 0, 0, 7)
+            };
+            stack.Children.Add(_detailText);
 
             _barGrid = new Grid { Height = 6 };
             _trackBorder = new Border
@@ -181,16 +181,24 @@ namespace DisplayDimmer
 
             _titleText.Foreground = new SolidColorBrush(_pal.TextWhite);
             _targetText.Foreground = new SolidColorBrush(_pal.TextMuted);
+            _detailText.Foreground = new SolidColorBrush(_pal.TextMuted);
             _valueText.Foreground = new SolidColorBrush(_pal.TextWhite);
             _trackBorder.Background = new SolidColorBrush(_pal.CardBorder);
         }
 
         public void ShowMetric(OsdMetricKind kind, string label, string targetLabel, string valueText, double fraction)
         {
+            ShowMetric(kind, label, targetLabel, valueText, null, fraction);
+        }
+
+        public void ShowMetric(OsdMetricKind kind, string label, string targetLabel, string valueText, string detailText, double fraction)
+        {
             fraction = Math.Max(0.0, Math.Min(1.0, fraction));
 
             _titleText.Text = label ?? "";
-            _targetText.Text = string.IsNullOrEmpty(targetLabel) ? "" : ("· " + targetLabel);
+            string sub = !string.IsNullOrEmpty(detailText) ? detailText : (targetLabel ?? "");
+            _detailText.Text = sub;
+            _detailText.Visibility = string.IsNullOrEmpty(sub) ? Visibility.Hidden : Visibility.Visible;
             _valueText.Text = valueText ?? "";
 
             string iconData;
@@ -234,16 +242,15 @@ namespace DisplayDimmer
             _iconPath.Stroke = new SolidColorBrush(iconColor);
             _fillBorder.Background = fillBrush;
 
-            // Width excluding margin (6*2) and card padding (13*2) and border (1*2) = 264 - 40 = 224
-            double trackWidth = 224.0;
-            _fillBorder.Width = Math.Max(4.0, trackWidth * fraction);
-
             if (!IsVisible)
             {
                 Show();
                 ApplyClickThroughStyle();
             }
             PositionBottomRight();
+
+            double trackWidth = _barGrid.ActualWidth > 0 ? _barGrid.ActualWidth : 272.0;
+            _fillBorder.Width = Math.Max(4.0, trackWidth * fraction);
 
             _hideTimer.Stop();
             _hideTimer.Start();

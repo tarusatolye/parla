@@ -982,6 +982,8 @@ namespace DisplayDimmer
             StackPanel root = new StackPanel();
             root.Children.Add(CreateTabHeader(Strings.Get("NavPresets"), Strings.Get("PresetsSubtitle")));
 
+            root.Children.Add(BuildTestScreenCalibrationCard());
+
             // Top action bar: directly below header and above cards
             Grid topActionRow = new Grid { Margin = new Thickness(0, 0, 0, 12), Height = 34 };
             topActionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1051,6 +1053,86 @@ namespace DisplayDimmer
             }
 
             return root;
+        }
+
+        private Border BuildTestScreenCalibrationCard()
+        {
+            Border card = CreateSectionCard();
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel left = new StackPanel();
+            left.Children.Add(new TextBlock
+            {
+                Text = Strings.Get("TestScreenTitle"),
+                Foreground = new SolidColorBrush(_pal.TextWhite),
+                FontSize = 13.5,
+                FontWeight = FontWeights.SemiBold
+            });
+            left.Children.Add(new TextBlock
+            {
+                Text = Strings.Get("TestScreenDesc"),
+                Foreground = new SolidColorBrush(_pal.TextMuted),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 3, 14, 0)
+            });
+
+            // Mini grayscale swatch preview strip inside card
+            Grid previewStrip = new Grid { Height = 10, Margin = new Thickness(0, 10, 14, 0) };
+            int[] steps = new int[] { 0, 12, 25, 40, 55, 70, 85, 100 };
+            for (int i = 0; i < steps.Length; i++)
+            {
+                previewStrip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                byte v = (byte)Math.Round(steps[i] * 2.55);
+                Border cell = new Border { Background = new SolidColorBrush(Color.FromRgb(v, v, v)) };
+                Grid.SetColumn(cell, i);
+                previewStrip.Children.Add(cell);
+            }
+            left.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                ClipToBounds = true,
+                BorderBrush = new SolidColorBrush(_pal.ControlBorder),
+                BorderThickness = new Thickness(1),
+                Child = previewStrip
+            });
+
+            Grid.SetColumn(left, 0);
+            g.Children.Add(left);
+
+            Button openBtn = new Button
+            {
+                Style = (Style)Resources["PrimaryBlueButton"],
+                Content = Strings.Get("TestScreenOpen"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Height = 34,
+                Padding = new Thickness(16, 0, 16, 0)
+            };
+            openBtn.Click += delegate
+            {
+                try
+                {
+                    TestScreenWindow w = new TestScreenWindow(_displayManager, _draft, null, _pal, delegate
+                    {
+                        Window ownerWindow = Application.Current != null ? Application.Current.MainWindow : null;
+                        MainWindow mw = ownerWindow as MainWindow;
+                        if (mw != null)
+                        {
+                            mw.Dispatcher.BeginInvoke(new Action(mw.RefreshExternalChangesNow));
+                        }
+                    });
+                    w.Owner = this;
+                    w.ShowDialog();
+                }
+                catch { }
+            };
+            Grid.SetColumn(openBtn, 1);
+            g.Children.Add(openBtn);
+
+            card.Child = g;
+            return card;
         }
 
         private Border BuildPresetCard(PresetItem preset)
@@ -2041,15 +2123,17 @@ namespace DisplayDimmer
 
         private void BuildGeneralBehaviorSection(StackPanel root)
         {
-            root.Children.Add(CreateGroupTitle(Strings.Get("AppBehaviorTitle"), Strings.Get("AppBehaviorDesc")));
+            Border appCard = CreateSectionCard();
+            StackPanel appSp = new StackPanel();
+            appSp.Children.Add(CreateGroupTitle(Strings.Get("AppBehaviorTitle"), Strings.Get("AppBehaviorDesc")));
 
-            root.Children.Add(CreateInlineToggleRow(Strings.Get("StartWithWindows"), _draft.StartWithWindows, delegate(bool v)
+            appSp.Children.Add(CreateInlineToggleRow(Strings.Get("StartWithWindows"), _draft.StartWithWindows, delegate(bool v)
             {
                 _draft.StartWithWindows = v;
                 CommitNow(false);
             }));
 
-            StackPanel launchRadios = new StackPanel { Margin = new Thickness(22, 2, 0, 12) };
+            StackPanel launchRadios = new StackPanel { Margin = new Thickness(18, 2, 0, 10) };
             launchRadios.Children.Add(new TextBlock
             {
                 Text = Strings.Get("LaunchBehavior"),
@@ -2079,9 +2163,9 @@ namespace DisplayDimmer
 
             launchRadios.Children.Add(rbTray);
             launchRadios.Children.Add(rbWin);
-            root.Children.Add(launchRadios);
+            appSp.Children.Add(launchRadios);
 
-            root.Children.Add(CreateInlineToggleRow(Strings.Get("ShowTrayIcon"), _draft.ShowTrayIcon, delegate(bool v)
+            appSp.Children.Add(CreateInlineToggleRow(Strings.Get("ShowTrayIcon"), _draft.ShowTrayIcon, delegate(bool v)
             {
                 _draft.ShowTrayIcon = v;
                 CommitNow(false);
@@ -2092,42 +2176,44 @@ namespace DisplayDimmer
                 Content = Strings.Get("AutoHideFromTray"),
                 Style = (Style)Resources["ModernCheckBox"],
                 IsChecked = _draft.AutoHideFlyout,
-                Margin = new Thickness(22, 4, 0, 8)
+                Margin = new Thickness(18, 2, 0, 8)
             };
             cbAutoHide.Click += delegate { _draft.AutoHideFlyout = cbAutoHide.IsChecked == true; CommitNow(false); };
-            root.Children.Add(cbAutoHide);
+            appSp.Children.Add(cbAutoHide);
 
-            CheckBox cbBrief = new CheckBox
+            appSp.Children.Add(CreateInlineToggleRow(Strings.Get("BrieflyShowOnChange"), _draft.BrieflyShowOnLevelChange, delegate(bool v)
             {
-                Content = Strings.Get("BrieflyShowOnChange"),
-                Style = (Style)Resources["ModernCheckBox"],
-                IsChecked = _draft.BrieflyShowOnLevelChange,
-                Margin = new Thickness(0, 2, 0, 14)
-            };
-            cbBrief.Click += delegate { _draft.BrieflyShowOnLevelChange = cbBrief.IsChecked == true; CommitNow(false); };
-            root.Children.Add(cbBrief);
+                _draft.BrieflyShowOnLevelChange = v;
+                CommitNow(false);
+            }));
+            appCard.Child = appSp;
+            root.Children.Add(appCard);
 
-            root.Children.Add(CreateContentDivider());
+            Border brightCard = CreateSectionCard();
+            StackPanel brightSp = new StackPanel();
+            brightSp.Children.Add(CreateGroupTitle(Strings.Get("BrightnessBehaviorTitle"), Strings.Get("BrightnessBehaviorDesc")));
+            brightSp.Children.Add(CreateModernCheckRow(Strings.Get("ReapplyOnLaunch"), _draft.ReapplySavedBrightnessOnLaunch, delegate(bool v) { _draft.ReapplySavedBrightnessOnLaunch = v; CommitNow(false); }));
+            brightSp.Children.Add(CreateModernCheckRow(Strings.Get("RestoreHwOnExit"), _draft.RestoreHardwareBrightnessOnExit, delegate(bool v) { _draft.RestoreHardwareBrightnessOnExit = v; CommitNow(false); }));
+            brightSp.Children.Add(CreateModernCheckRow(Strings.Get("KeepGroupDiff"), _draft.KeepBrightnessDifferencesInGroup, delegate(bool v) { _draft.KeepBrightnessDifferencesInGroup = v; CommitNow(false); }));
+            brightSp.Children.Add(CreateModernCheckRow(Strings.Get("ExtraSoftProtect"), _draft.ExtraSoftwareDimmingProtection, delegate(bool v) { _draft.ExtraSoftwareDimmingProtection = v; CommitNow(false); }));
+            brightCard.Child = brightSp;
+            root.Children.Add(brightCard);
 
-            root.Children.Add(CreateGroupTitle(Strings.Get("BrightnessBehaviorTitle"), Strings.Get("BrightnessBehaviorDesc")));
-            root.Children.Add(CreateModernCheckRow(Strings.Get("ReapplyOnLaunch"), _draft.ReapplySavedBrightnessOnLaunch, delegate(bool v) { _draft.ReapplySavedBrightnessOnLaunch = v; CommitNow(false); }));
-            root.Children.Add(CreateModernCheckRow(Strings.Get("RestoreHwOnExit"), _draft.RestoreHardwareBrightnessOnExit, delegate(bool v) { _draft.RestoreHardwareBrightnessOnExit = v; CommitNow(false); }));
-            root.Children.Add(CreateModernCheckRow(Strings.Get("KeepGroupDiff"), _draft.KeepBrightnessDifferencesInGroup, delegate(bool v) { _draft.KeepBrightnessDifferencesInGroup = v; CommitNow(false); }));
-            root.Children.Add(CreateModernCheckRow(Strings.Get("ExtraSoftProtect"), _draft.ExtraSoftwareDimmingProtection, delegate(bool v) { _draft.ExtraSoftwareDimmingProtection = v; CommitNow(false); }));
+            Border autoCard = CreateSectionCard();
+            StackPanel autoSp = new StackPanel();
+            autoSp.Children.Add(CreateGroupTitle(Strings.Get("AutomationTitle"), Strings.Get("AutomationDesc")));
+            autoSp.Children.Add(CreateInlineToggleRow(Strings.Get("NavSchedules"), _draft.EnableSchedules, delegate(bool v) { _draft.EnableSchedules = v; CommitNow(false); }));
+            autoSp.Children.Add(CreateInlineToggleRow(Strings.Get("NavAppRules"), _draft.EnableAppRules, delegate(bool v) { _draft.EnableAppRules = v; CommitNow(false); }));
+            autoSp.Children.Add(CreateInlineToggleRow(Strings.Get("NavTriggers"), _draft.EnableTriggers, delegate(bool v) { _draft.EnableTriggers = v; CommitNow(false); }));
+            autoSp.Children.Add(CreateInlineToggleRow(Strings.Get("NavHotkeys"), _draft.EnableHotkeys, delegate(bool v) { _draft.EnableHotkeys = v; CommitNow(false); }));
+            autoCard.Child = autoSp;
+            root.Children.Add(autoCard);
 
-            root.Children.Add(CreateContentDivider());
-
-            root.Children.Add(CreateGroupTitle(Strings.Get("AutomationTitle"), Strings.Get("AutomationDesc")));
-            root.Children.Add(CreateInlineToggleRow(Strings.Get("NavSchedules"), _draft.EnableSchedules, delegate(bool v) { _draft.EnableSchedules = v; CommitNow(false); }));
-            root.Children.Add(CreateInlineToggleRow(Strings.Get("NavAppRules"), _draft.EnableAppRules, delegate(bool v) { _draft.EnableAppRules = v; CommitNow(false); }));
-            root.Children.Add(CreateInlineToggleRow(Strings.Get("NavTriggers"), _draft.EnableTriggers, delegate(bool v) { _draft.EnableTriggers = v; CommitNow(false); }));
-            root.Children.Add(CreateInlineToggleRow(Strings.Get("NavHotkeys"), _draft.EnableHotkeys, delegate(bool v) { _draft.EnableHotkeys = v; CommitNow(false); }));
-
-            root.Children.Add(CreateContentDivider());
-
-            root.Children.Add(CreateGroupTitle(Strings.Get("AdvancedTitle"), ""));
             Border enhCard = CreateSectionCard();
-            enhCard.Child = CreateModernCheckRow(Strings.Get("UseEnhancedDimming"), _draft.UseEnhancedSoftwareDimming, delegate(bool v) { _draft.UseEnhancedSoftwareDimming = v; CommitNow(false); });
+            StackPanel enhSp = new StackPanel();
+            enhSp.Children.Add(CreateGroupTitle(Strings.Get("AdvancedTitle"), ""));
+            enhSp.Children.Add(CreateModernCheckRow(Strings.Get("UseEnhancedDimming"), _draft.UseEnhancedSoftwareDimming, delegate(bool v) { _draft.UseEnhancedSoftwareDimming = v; CommitNow(false); }));
+            enhCard.Child = enhSp;
             root.Children.Add(enhCard);
 
             Border cliCard = CreateSectionCard();
@@ -2643,8 +2729,8 @@ namespace DisplayDimmer
 
         private Grid CreateInlineToggleRow(string label, bool isChecked, Action<bool> onChanged)
         {
-            Grid g = new Grid { Margin = new Thickness(0, 0, 0, 9) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(195) });
+            Grid g = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             g.Children.Add(new TextBlock
@@ -2652,10 +2738,17 @@ namespace DisplayDimmer
                 Text = label,
                 Foreground = new SolidColorBrush(_pal.TextPrimary),
                 FontSize = 12.5,
-                VerticalAlignment = VerticalAlignment.Center
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 14, 0)
             });
 
-            CheckBox tg = new CheckBox { Style = (Style)Resources["Win11ToggleSwitch"], IsChecked = isChecked };
+            CheckBox tg = new CheckBox
+            {
+                Style = (Style)Resources["Win11ToggleSwitch"],
+                IsChecked = isChecked,
+                VerticalAlignment = VerticalAlignment.Center
+            };
             tg.Click += delegate { onChanged(tg.IsChecked == true); };
             Grid.SetColumn(tg, 1);
             g.Children.Add(tg);

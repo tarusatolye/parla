@@ -497,6 +497,19 @@ namespace DisplayDimmer
                 Step = 10,
                 TargetDisplay = "__ALL__"
             });
+            Hotkeys.Add(new HotkeyBinding
+            {
+                Enabled = true,
+                InputType = "Key",
+                Ctrl = true,
+                Alt = false,
+                Shift = false,
+                VirtualKey = 0x4D, // M
+                KeyName = "M",
+                Action = "CycleModes",
+                Step = 10,
+                TargetDisplay = "__ALL__"
+            });
             DefaultHotkeysV2Applied = true;
         }
 
