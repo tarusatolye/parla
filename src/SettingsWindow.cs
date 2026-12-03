@@ -2440,7 +2440,7 @@ namespace DisplayDimmer
             });
             nameLine.Children.Add(new TextBlock
             {
-                Text = "  v.2.0.0",
+                Text = "  0.2.0",
                 Foreground = new SolidColorBrush(_pal.TextMuted),
                 FontFamily = TarusPalette.MonoFont,
                 FontSize = 11.5,
