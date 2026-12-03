@@ -138,7 +138,16 @@ namespace DisplayDimmer
             { "ActionReset", "Seviyeleri sıfırla" },
             { "ActionCycleModes", "Modlar arası geçiş" },
             { "ActionSetBrightnessPercent", "Parlaklık yüzdesi belirle" },
+            { "ActionSwitchDisplay", "Ekranlar arası geçiş" },
+            { "ActionCycleInput", "Cihazlar arası geçiş (Giriş)" },
+            { "ActionSetInput", "Belirli cihaza geçiş (Giriş)" },
+            { "ActionPreviousInput", "Önceki cihaza geçiş" },
             { "ModeChangedLabel", "Mod" },
+            { "InputSourceLabel", "Giriş Kaynağı" },
+            { "InputSourceSub", "Bu monitörde bağlı cihazlar arasında DDC/CI (VCP 0x60) ile geçiş yapın veya isimlendirin." },
+            { "InputAliasHint", "Özel ad (örn: PS5)" },
+            { "InputChangedOsd", "Giriş kaynağı" },
+            { "DisplaySelectedOsd", "Seçili ekran" },
 
             // Test screen calibration
             { "TestScreenTitle", "Ekran kalibrasyon testi" },
@@ -372,7 +381,16 @@ namespace DisplayDimmer
             { "ActionReset", "Reset levels" },
             { "ActionCycleModes", "Cycle modes" },
             { "ActionSetBrightnessPercent", "Set brightness percentage" },
+            { "ActionSwitchDisplay", "Switch active display" },
+            { "ActionCycleInput", "Cycle input source (device)" },
+            { "ActionSetInput", "Switch to specific input (device)" },
+            { "ActionPreviousInput", "Switch to previous input" },
             { "ModeChangedLabel", "Mode" },
+            { "InputSourceLabel", "Input Source" },
+            { "InputSourceSub", "Switch between connected devices via DDC/CI (VCP 0x60) or assign custom device names." },
+            { "InputAliasHint", "Custom name (e.g. PS5)" },
+            { "InputChangedOsd", "Input source" },
+            { "DisplaySelectedOsd", "Selected display" },
 
             // General tab
             { "TabBehavior", "Behavior" },
@@ -521,6 +539,10 @@ namespace DisplayDimmer
                 case "ResetLevels": return Get("ActionReset");
                 case "CycleModes": return Get("ActionCycleModes");
                 case "SetBrightnessPercent": return Get("ActionSetBrightnessPercent");
+                case "SwitchDisplay": return Get("ActionSwitchDisplay");
+                case "CycleInput": return Get("ActionCycleInput");
+                case "SetInput": return Get("ActionSetInput");
+                case "PreviousInput": return Get("ActionPreviousInput");
                 default: return action;
             }
         }

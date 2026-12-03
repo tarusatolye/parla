@@ -269,8 +269,22 @@ namespace DisplayDimmer
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetVCPFeature(IntPtr hMonitor, byte bVCPCode, uint dwNewValue);
 
+        [DllImport("dxva2.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetCapabilitiesStringLength(
+            IntPtr hMonitor,
+            out uint pdwCapabilitiesStringLengthInCharacters);
+
+        [DllImport("dxva2.dll", SetLastError = true, CharSet = CharSet.Ansi)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool CapabilitiesRequestAndCapabilitiesReply(
+            IntPtr hMonitor,
+            System.Text.StringBuilder pszASCIICapabilitiesString,
+            uint dwCapabilitiesStringLengthInCharacters);
+
         public const byte VCP_BRIGHTNESS = 0x10;
         public const byte VCP_CONTRAST = 0x12;
+        public const byte VCP_INPUT_SOURCE = 0x60;
 
         // --- Gamma Ramp (gdi32.dll) ---
         [StructLayout(LayoutKind.Sequential)]

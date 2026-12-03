@@ -7,6 +7,20 @@ using Microsoft.Win32;
 
 namespace DisplayDimmer
 {
+    public class InputAliasItem
+    {
+        public uint Code { get; set; }
+        public string CustomName { get; set; }
+        public bool Enabled { get; set; }
+
+        public InputAliasItem()
+        {
+            Code = 0x11;
+            CustomName = "";
+            Enabled = true;
+        }
+    }
+
     public class DisplayProfileConfig
     {
         public string DeviceName { get; set; }
@@ -16,6 +30,9 @@ namespace DisplayDimmer
         public int SavedBrightness { get; set; }
         public int SavedContrast { get; set; }
         public int SavedTemperature { get; set; }
+        public uint LastInputCode { get; set; }
+        public uint PreviousInputCode { get; set; }
+        public List<InputAliasItem> InputAliases { get; set; }
 
         public DisplayProfileConfig()
         {
@@ -26,6 +43,21 @@ namespace DisplayDimmer
             SavedBrightness = 80;
             SavedContrast = 50;
             SavedTemperature = 6500;
+            LastInputCode = 0;
+            PreviousInputCode = 0;
+            InputAliases = new List<InputAliasItem>();
+        }
+
+        public InputAliasItem GetOrCreateInputAlias(uint code)
+        {
+            if (InputAliases == null) InputAliases = new List<InputAliasItem>();
+            for (int i = 0; i < InputAliases.Count; i++)
+            {
+                if (InputAliases[i].Code == code) return InputAliases[i];
+            }
+            InputAliasItem item = new InputAliasItem { Code = code, CustomName = "", Enabled = true };
+            InputAliases.Add(item);
+            return item;
         }
     }
 
@@ -203,8 +235,9 @@ namespace DisplayDimmer
         public bool Shift { get; set; }
         public uint VirtualKey { get; set; }
         public string KeyName { get; set; }
-        public string Action { get; set; } // BrightnessUp, BrightnessDown, ContrastUp, ContrastDown, TempWarmer, TempCooler, ResetLevels
+        public string Action { get; set; } // BrightnessUp, BrightnessDown, ContrastUp, ContrastDown, TempWarmer, TempCooler, SetBrightnessPercent, CycleModes, SwitchDisplay, CycleInput, SetInput, PreviousInput, ResetLevels
         public int Step { get; set; }
+        public uint InputCode { get; set; } // VCP 0x60 input source code for SetInput
         public string TargetDisplay { get; set; } // "__ALL__", "__SELECTED__", or device name
 
         public HotkeyBinding()
@@ -219,6 +252,7 @@ namespace DisplayDimmer
             KeyName = "";
             Action = "BrightnessUp";
             Step = 10;
+            InputCode = 0x11;
             TargetDisplay = "__ALL__";
         }
 
@@ -293,8 +327,10 @@ namespace DisplayDimmer
         public bool ShowBrightnessInMainWindow { get; set; }
         public bool ShowContrastInMainWindow { get; set; }
         public bool ShowTemperatureInMainWindow { get; set; }
+        public bool ShowInputsInMainWindow { get; set; }
         public bool ShowPresetsInMainWindow { get; set; }
         public bool FlyoutSectionFiltersV1Applied { get; set; }
+        public bool FlyoutSectionFiltersV2InputsApplied { get; set; }
 
         // Master automation toggles
         public bool EnableSchedules { get; set; }
@@ -342,8 +378,10 @@ namespace DisplayDimmer
             ShowBrightnessInMainWindow = true;
             ShowContrastInMainWindow = true;
             ShowTemperatureInMainWindow = true;
+            ShowInputsInMainWindow = true;
             ShowPresetsInMainWindow = true;
             FlyoutSectionFiltersV1Applied = true;
+            FlyoutSectionFiltersV2InputsApplied = true;
 
             EnableSchedules = true;
             EnableAppRules = true;
@@ -371,6 +409,11 @@ namespace DisplayDimmer
                 ShowContrastInMainWindow = true;
                 ShowTemperatureInMainWindow = true;
                 FlyoutSectionFiltersV1Applied = true;
+            }
+            if (!FlyoutSectionFiltersV2InputsApplied)
+            {
+                ShowInputsInMainWindow = true;
+                FlyoutSectionFiltersV2InputsApplied = true;
             }
 
             if (!BuiltInModesSeeded)

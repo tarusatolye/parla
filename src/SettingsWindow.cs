@@ -862,6 +862,77 @@ namespace DisplayDimmer
                 });
                 sp.Children.Add(row2);
 
+                if (capturedDev.SupportsInputSwitching)
+                {
+                    sp.Children.Add(new Border
+                    {
+                        Height = 1,
+                        Background = new SolidColorBrush(_pal.CardBorder),
+                        Margin = new Thickness(0, 12, 0, 10)
+                    });
+                    sp.Children.Add(new TextBlock
+                    {
+                        Text = Strings.Get("InputSourceLabel"),
+                        Foreground = new SolidColorBrush(_pal.TextWhite),
+                        FontSize = 12.5,
+                        FontWeight = FontWeights.Medium
+                    });
+                    sp.Children.Add(new TextBlock
+                    {
+                        Text = Strings.Get("InputSourceSub"),
+                        Foreground = new SolidColorBrush(_pal.TextMuted),
+                        FontSize = 11,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 2, 0, 8)
+                    });
+
+                    List<uint> inputCodes = _displayManager.GetAvailableInputCodes(capturedDev);
+                    foreach (uint rawCode in inputCodes)
+                    {
+                        uint code = rawCode;
+                        InputAliasItem alias = profile.GetOrCreateInputAlias(code);
+                        bool isCurrent = capturedDev.CurrentInputCode == code;
+
+                        Grid inRow = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+                        inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(126) });
+                        inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+                        inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                        Button switchBtn = new Button
+                        {
+                            Content = DisplayManager.GetStandardInputName(code),
+                            Style = (Style)Resources[isCurrent ? "AccentButton" : "PillChoiceButton"],
+                            Height = 28,
+                            HorizontalContentAlignment = HorizontalAlignment.Center
+                        };
+                        switchBtn.Click += delegate
+                        {
+                            _displayManager.SetInputSource(capturedDev, code);
+                            CommitNow(true);
+                            RenderActiveTab();
+                        };
+                        Grid.SetColumn(switchBtn, 0);
+                        inRow.Children.Add(switchBtn);
+
+                        TextBox aliasBox = new TextBox
+                        {
+                            Style = (Style)Resources["DarkTextBox"],
+                            Height = 28,
+                            Text = alias.CustomName ?? "",
+                            ToolTip = Strings.Get("InputAliasHint")
+                        };
+                        aliasBox.TextChanged += delegate
+                        {
+                            alias.CustomName = (aliasBox.Text ?? "").Trim();
+                            CommitDebounced(true);
+                        };
+                        Grid.SetColumn(aliasBox, 2);
+                        inRow.Children.Add(aliasBox);
+
+                        sp.Children.Add(inRow);
+                    }
+                }
+
                 card.Child = sp;
                 root.Children.Add(card);
             }
@@ -1810,11 +1881,16 @@ namespace DisplayDimmer
 
             string targetLabel = GetDisplayTargetLabel(hk.TargetDisplay);
             string desc;
-            if (hk.Action == "CycleModes")
+            if (hk.Action == "CycleModes" || hk.Action == "SwitchDisplay")
             {
                 desc = Strings.FormatAction(hk.Action);
             }
-            else if (hk.Action == "ResetLevels")
+            else if (hk.Action == "SetInput")
+            {
+                string inLabel = ResolveHotkeyInputName(hk.TargetDisplay, hk.InputCode);
+                desc = string.Format("{0} · {1} · {2}", Strings.FormatAction(hk.Action), inLabel, targetLabel);
+            }
+            else if (hk.Action == "ResetLevels" || hk.Action == "CycleInput" || hk.Action == "PreviousInput")
             {
                 desc = string.Format("{0} · {1}", Strings.FormatAction(hk.Action), targetLabel);
             }
@@ -1935,8 +2011,8 @@ namespace DisplayDimmer
                 editor.Children.Add(recorderBox);
 
                 // Action + Step/Percent + Target row
-                bool needsStep = hk.Action != "ResetLevels" && hk.Action != "CycleModes";
-                bool needsTarget = hk.Action != "CycleModes";
+                bool needsStep = hk.Action != "ResetLevels" && hk.Action != "CycleModes" && hk.Action != "SwitchDisplay" && hk.Action != "CycleInput" && hk.Action != "SetInput" && hk.Action != "PreviousInput";
+                bool needsTarget = hk.Action != "CycleModes" && hk.Action != "SwitchDisplay";
 
                 Grid actGrid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
                 actGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1950,7 +2026,9 @@ namespace DisplayDimmer
                     "BrightnessUp", "BrightnessDown",
                     "ContrastUp", "ContrastDown",
                     "TempWarmer", "TempCooler",
-                    "SetBrightnessPercent", "CycleModes", "ResetLevels"
+                    "SetBrightnessPercent", "CycleModes",
+                    "SwitchDisplay", "CycleInput", "SetInput", "PreviousInput",
+                    "ResetLevels"
                 };
                 ComboBox actCombo = new ComboBox { Style = (Style)Resources["DarkComboBox"], Height = 30 };
                 int selAct = 0;
@@ -2065,6 +2143,31 @@ namespace DisplayDimmer
                     actGrid.Children.Add(targetCombo);
                 }
                 editor.Children.Add(actGrid);
+
+                if (hk.Action == "SetInput")
+                {
+                    List<uint> choiceCodes = GetHotkeyInputChoices(hk.TargetDisplay);
+                    ComboBox inputCombo = new ComboBox { Style = (Style)Resources["DarkComboBox"], Height = 30, Margin = new Thickness(0, 0, 0, 10) };
+                    int selIn = 0;
+                    uint targetCode = hk.InputCode != 0 ? hk.InputCode : 0x11;
+                    for (int i = 0; i < choiceCodes.Count; i++)
+                    {
+                        uint c = choiceCodes[i];
+                        inputCombo.Items.Add(ResolveHotkeyInputName(hk.TargetDisplay, c));
+                        if (c == targetCode) selIn = i;
+                    }
+                    inputCombo.SelectedIndex = selIn;
+                    inputCombo.SelectionChanged += delegate
+                    {
+                        if (inputCombo.SelectedIndex >= 0 && inputCombo.SelectedIndex < choiceCodes.Count)
+                        {
+                            hk.InputCode = choiceCodes[inputCombo.SelectedIndex];
+                            CommitNow(false);
+                            RenderActiveTab();
+                        }
+                    };
+                    editor.Children.Add(inputCombo);
+                }
 
                 Button delBtn = new Button { Content = Strings.Get("Delete"), Style = (Style)Resources["PillChoiceButton"], HorizontalAlignment = HorizontalAlignment.Right };
                 delBtn.Click += delegate
@@ -2904,6 +3007,41 @@ namespace DisplayDimmer
                     return d.GetDisplayLabel();
             }
             return target;
+        }
+
+        private List<uint> GetHotkeyInputChoices(string targetDisplay)
+        {
+            List<uint> list = new List<uint>();
+            foreach (DisplayDevice d in _displayManager.GetDisplaysSnapshot())
+            {
+                if (string.Equals(d.DeviceName, targetDisplay, StringComparison.OrdinalIgnoreCase) && d.SupportsInputSwitching)
+                {
+                    foreach (uint c in _displayManager.GetAvailableInputCodes(d))
+                    {
+                        if (!list.Contains(c)) list.Add(c);
+                    }
+                    break;
+                }
+            }
+            uint[] std = new uint[] { 0x11, 0x12, 0x13, 0x0F, 0x10, 0x1B, 0x03, 0x01 };
+            foreach (uint c in std)
+            {
+                if (!list.Contains(c)) list.Add(c);
+            }
+            return list;
+        }
+
+        private string ResolveHotkeyInputName(string targetDisplay, uint code)
+        {
+            uint clean = (code != 0 ? code : 0x11) & 0xFF;
+            foreach (DisplayDevice d in _displayManager.GetDisplaysSnapshot())
+            {
+                if (string.Equals(d.DeviceName, targetDisplay, StringComparison.OrdinalIgnoreCase))
+                {
+                    return _displayManager.GetInputDisplayName(d, clean);
+                }
+            }
+            return DisplayManager.GetStandardInputName(clean);
         }
 
         private int CountSchedulesForDisplay(string deviceName)

@@ -16,7 +16,8 @@ namespace DisplayDimmer
         Contrast,
         Temperature,
         Reset,
-        Mode
+        Mode,
+        Input
     }
 
     /// <summary>
@@ -230,6 +231,10 @@ namespace DisplayDimmer
                     break;
                 case OsdMetricKind.Mode:
                     iconData = "M8,2 L14.5,5.5 L8,9 L1.5,5.5 Z M1.5,8.5 L8,12 L14.5,8.5";
+                    fillBrush = new SolidColorBrush(_pal.Accent);
+                    break;
+                case OsdMetricKind.Input:
+                    iconData = "M2,3 L14,3 L14,11 L2,11 Z M6,11 L6,13.5 M10,11 L10,13.5 M4.5,13.5 L11.5,13.5";
                     fillBrush = new SolidColorBrush(_pal.Accent);
                     break;
                 default: // Brightness

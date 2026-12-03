@@ -44,6 +44,11 @@ namespace DisplayDimmer
         public uint MinContrast { get; set; }
         public uint MaxContrast { get; set; }
 
+        public bool SupportsInputSwitching { get; set; }
+        public uint CurrentInputCode { get; set; }
+        public uint PreviousInputCode { get; set; }
+        public List<uint> SupportedInputCodes { get; set; }
+
         public int Brightness { get; set; } // 0..100
         public int InitialBrightness { get; set; }
         public int Contrast { get; set; } // 0..100
@@ -69,6 +74,7 @@ namespace DisplayDimmer
             GpuAdapterName = "";
             CustomName = "";
             PnpHardwareId = "";
+            SupportedInputCodes = new List<uint>();
         }
 
         public string GetDisplayLabel()
@@ -446,6 +452,8 @@ namespace DisplayDimmer
                         dev.Contrast = previous != null ? previous.Contrast : 50;
                         dev.InitialContrast = 50;
 
+                        ProbeInputCapabilities(dev, hPhys, previous);
+
                         if (hasBright && allowHardware)
                         {
                             dev.ControlMode = DisplayControlMode.DdcCi;
@@ -773,6 +781,253 @@ namespace DisplayDimmer
             }
 
             return false;
+        }
+
+        private void ProbeInputCapabilities(DisplayDevice dev, IntPtr hPhys, DisplayDevice previous)
+        {
+            if (dev == null || hPhys == IntPtr.Zero) return;
+            try
+            {
+                uint pvct, curInput, maxInput;
+                if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(hPhys, NativeMethods.VCP_INPUT_SOURCE, out pvct, out curInput, out maxInput))
+                {
+                    dev.SupportsInputSwitching = true;
+                    uint cleanCur = curInput & 0xFF;
+                    dev.CurrentInputCode = cleanCur;
+
+                    uint prevCode = previous != null ? previous.PreviousInputCode : 0;
+                    if (prevCode == 0 && _settings != null)
+                    {
+                        DisplayProfileConfig p = _settings.GetOrCreateDisplayProfile(dev.DeviceName);
+                        if (p != null)
+                        {
+                            prevCode = p.PreviousInputCode;
+                            if (prevCode == 0 && p.LastInputCode != 0 && p.LastInputCode != cleanCur)
+                            {
+                                prevCode = p.LastInputCode;
+                            }
+                            p.LastInputCode = cleanCur;
+                        }
+                    }
+                    dev.PreviousInputCode = prevCode != cleanCur ? prevCode : 0;
+                }
+
+                List<uint> parsed = new List<uint>();
+                uint capLen = 0;
+                if (NativeMethods.GetCapabilitiesStringLength(hPhys, out capLen) && capLen > 0 && capLen < 16384)
+                {
+                    System.Text.StringBuilder sb = new System.Text.StringBuilder((int)capLen + 4);
+                    if (NativeMethods.CapabilitiesRequestAndCapabilitiesReply(hPhys, sb, capLen))
+                    {
+                        parsed = ParseVcp60Inputs(sb.ToString());
+                    }
+                }
+
+                if (parsed.Count > 0)
+                {
+                    dev.SupportsInputSwitching = true;
+                    if (dev.CurrentInputCode != 0 && !parsed.Contains(dev.CurrentInputCode))
+                    {
+                        parsed.Insert(0, dev.CurrentInputCode);
+                    }
+                    dev.SupportedInputCodes = parsed;
+                }
+                else if (dev.SupportsInputSwitching)
+                {
+                    List<uint> fallback = new List<uint>(DefaultCommonInputCodes);
+                    if (dev.CurrentInputCode != 0 && !fallback.Contains(dev.CurrentInputCode))
+                    {
+                        fallback.Insert(0, dev.CurrentInputCode);
+                    }
+                    dev.SupportedInputCodes = fallback;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public static readonly uint[] DefaultCommonInputCodes = new uint[]
+        {
+            0x11, // HDMI 1
+            0x12, // HDMI 2
+            0x0F, // DisplayPort 1
+            0x10, // DisplayPort 2
+            0x1B  // USB-C
+        };
+
+        public static string GetStandardInputName(uint code)
+        {
+            switch (code & 0xFF)
+            {
+                case 0x01: return "VGA 1";
+                case 0x02: return "VGA 2";
+                case 0x03: return "DVI 1";
+                case 0x04: return "DVI 2";
+                case 0x05: return "Composite 1";
+                case 0x06: return "Composite 2";
+                case 0x0F: return "DisplayPort 1";
+                case 0x10: return "DisplayPort 2";
+                case 0x11: return "HDMI 1";
+                case 0x12: return "HDMI 2";
+                case 0x13: return "HDMI 3";
+                case 0x14: return "HDMI 4";
+                case 0x1B: return "USB-C";
+                default: return string.Format("Giriş 0x{0:X2}", code & 0xFF);
+            }
+        }
+
+        public string GetInputDisplayName(DisplayDevice dev, uint code)
+        {
+            uint clean = code & 0xFF;
+            if (dev != null && _settings != null)
+            {
+                DisplayProfileConfig profile = _settings.GetOrCreateDisplayProfile(dev.DeviceName);
+                if (profile != null && profile.InputAliases != null)
+                {
+                    foreach (InputAliasItem item in profile.InputAliases)
+                    {
+                        if ((item.Code & 0xFF) == clean && !string.IsNullOrWhiteSpace(item.CustomName))
+                        {
+                            return item.CustomName.Trim();
+                        }
+                    }
+                }
+            }
+            return GetStandardInputName(clean);
+        }
+
+        public List<uint> GetAvailableInputCodes(DisplayDevice dev)
+        {
+            List<uint> list = new List<uint>();
+            if (dev == null) return list;
+
+            IEnumerable<uint> source = (dev.SupportedInputCodes != null && dev.SupportedInputCodes.Count > 0)
+                ? (IEnumerable<uint>)dev.SupportedInputCodes
+                : DefaultCommonInputCodes;
+
+            DisplayProfileConfig profile = _settings != null ? _settings.GetOrCreateDisplayProfile(dev.DeviceName) : null;
+            foreach (uint raw in source)
+            {
+                uint code = raw & 0xFF;
+                if (list.Contains(code)) continue;
+                bool enabled = true;
+                if (profile != null && profile.InputAliases != null)
+                {
+                    foreach (InputAliasItem item in profile.InputAliases)
+                    {
+                        if ((item.Code & 0xFF) == code)
+                        {
+                            enabled = item.Enabled;
+                            break;
+                        }
+                    }
+                }
+                if (enabled || code == dev.CurrentInputCode)
+                {
+                    list.Add(code);
+                }
+            }
+            if (list.Count == 0)
+            {
+                list.AddRange(DefaultCommonInputCodes);
+            }
+            return list;
+        }
+
+        public bool SetInputSource(DisplayDevice dev, uint inputCode)
+        {
+            if (dev == null || dev.ControlMode != DisplayControlMode.DdcCi || !dev.HardwareDdcSupported) return false;
+            uint clean = inputCode & 0xFF;
+            if (clean == 0) return false;
+
+            uint prev = dev.CurrentInputCode;
+            if (prev != 0 && prev != clean)
+            {
+                dev.PreviousInputCode = prev;
+            }
+            dev.CurrentInputCode = clean;
+
+            if (_settings != null)
+            {
+                DisplayProfileConfig profile = _settings.GetOrCreateDisplayProfile(dev.DeviceName);
+                if (profile != null)
+                {
+                    if (prev != 0 && prev != clean) profile.PreviousInputCode = prev;
+                    profile.LastInputCode = clean;
+                }
+            }
+
+            lock (dev.HandleLock)
+            {
+                if (dev.IsHandleDisposed) return false;
+                if (dev.PhysicalMonitorHandle == IntPtr.Zero)
+                {
+                    ReacquirePhysicalMonitorHandleLocked(dev);
+                }
+                if (dev.PhysicalMonitorHandle != IntPtr.Zero)
+                {
+                    if (NativeMethods.SetVCPFeature(dev.PhysicalMonitorHandle, NativeMethods.VCP_INPUT_SOURCE, clean))
+                    {
+                        return true;
+                    }
+                    if (ReacquirePhysicalMonitorHandleLocked(dev) && dev.PhysicalMonitorHandle != IntPtr.Zero)
+                    {
+                        return NativeMethods.SetVCPFeature(dev.PhysicalMonitorHandle, NativeMethods.VCP_INPUT_SOURCE, clean);
+                    }
+                }
+            }
+            return false;
+        }
+
+        public uint CycleInputSource(DisplayDevice dev, int direction = 1)
+        {
+            if (dev == null || !dev.SupportsInputSwitching) return 0;
+            List<uint> codes = GetAvailableInputCodes(dev);
+            if (codes.Count == 0) return 0;
+
+            int idx = codes.IndexOf(dev.CurrentInputCode);
+            int nextIdx = idx < 0 ? 0 : ((idx + direction + codes.Count) % codes.Count);
+            uint target = codes[nextIdx];
+            SetInputSource(dev, target);
+            return target;
+        }
+
+        public uint SwitchToPreviousInput(DisplayDevice dev)
+        {
+            if (dev == null || !dev.SupportsInputSwitching) return 0;
+            uint target = dev.PreviousInputCode;
+            if (target == 0 || target == dev.CurrentInputCode)
+            {
+                // Fallback: if no previous recorded yet, switch to the next available input
+                return CycleInputSource(dev, 1);
+            }
+            SetInputSource(dev, target);
+            return target;
+        }
+
+        private static List<uint> ParseVcp60Inputs(string cap)
+        {
+            List<uint> result = new List<uint>();
+            if (string.IsNullOrEmpty(cap)) return result;
+
+            Match m = Regex.Match(cap, @"(?<![0-9A-Fa-f])60\s*\(([^)]+)\)", RegexOptions.IgnoreCase);
+            if (!m.Success) return result;
+
+            string[] tokens = m.Groups[1].Value.Split(new char[] { ' ', '\t', '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string tok in tokens)
+            {
+                uint val;
+                if (uint.TryParse(tok.Trim(), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out val))
+                {
+                    val &= 0xFF;
+                    if (val != 0 && !result.Contains(val))
+                    {
+                        result.Add(val);
+                    }
+                }
+            }
+            return result;
         }
 
         private static bool ReacquirePhysicalMonitorHandleLocked(DisplayDevice dev)

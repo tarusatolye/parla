@@ -120,6 +120,10 @@ namespace DisplayDimmer
         private TextBlock _tempValueText;
         private Slider _tempSlider;
 
+        private Border _inputSection;
+        private TextBlock _inputSectionLabel;
+        private StackPanel _inputChipsPanel;
+
         private StackPanel _presetRowsPanel;
         private Border _presetStripContainer;
         private TextBlock _modesLabel;
@@ -257,6 +261,7 @@ namespace DisplayDimmer
 
             BuildUi();
             ApplyLocalizedText();
+            RebuildInputChips();
             RebuildPresetChips();
             ApplyTrayMenuTheme();
             if (_osdPopup != null)
@@ -546,6 +551,27 @@ namespace DisplayDimmer
             AttachSliderMouseHelpers(_tempSlider, 200, 6500);
             _tempSection.Children.Add(_tempSlider);
             cardStack.Children.Add(_tempSection);
+
+            // Input Source switcher section (DDC/CI VCP 0x60)
+            _inputSection = new Border
+            {
+                Margin = new Thickness(0, 0, 0, 12),
+                Visibility = Visibility.Collapsed
+            };
+            StackPanel inputWrap = new StackPanel();
+            _inputSectionLabel = new TextBlock
+            {
+                Text = Strings.Get("InputSourceLabel"),
+                Foreground = new SolidColorBrush(_pal.TextMuted),
+                FontSize = 11.5,
+                FontWeight = FontWeights.Medium,
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+            inputWrap.Children.Add(_inputSectionLabel);
+            _inputChipsPanel = new StackPanel();
+            inputWrap.Children.Add(_inputChipsPanel);
+            _inputSection.Child = inputWrap;
+            cardStack.Children.Add(_inputSection);
 
             // Modes section right below Temperature: header row (Modlar + Sıfırla + Geri al + Ayarlar çarkı) + Flush-aligned mode rows
             _presetStripContainer = new Border
@@ -1103,6 +1129,7 @@ namespace DisplayDimmer
             _brightnessLabel.Text = Strings.Get("Brightness");
             _contrastLabel.Text = Strings.Get("Contrast");
             _tempLabel.Text = Strings.Get("Temperature");
+            if (_inputSectionLabel != null) _inputSectionLabel.Text = Strings.Get("InputSourceLabel");
             if (_modesLabel != null) _modesLabel.Text = Strings.Get("ModesLabel");
             if (_resetModeBtn != null) _resetModeBtn.ToolTip = Strings.Get("ResetModeTooltip");
             if (_undoResetModeBtn != null) _undoResetModeBtn.ToolTip = Strings.Get("UndoResetModeTooltip");
@@ -1251,6 +1278,7 @@ namespace DisplayDimmer
                 _displayTilesPanel.Children.Add(rowGrid);
             }
 
+            RebuildInputChips();
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureInsideWorkArea));
         }
 
@@ -1416,6 +1444,16 @@ namespace DisplayDimmer
                 sliderRow.Children.Add(slider);
                 sliderRow.Children.Add(valText);
                 rowPanel.Children.Add(sliderRow);
+
+                if (dev.SupportsInputSwitching && _settings != null && _settings.ShowInputsInMainWindow)
+                {
+                    WrapPanel winInputs = CreateInputChipsWrap(dev, true);
+                    if (winInputs != null)
+                    {
+                        winInputs.Margin = new Thickness(0, 5, 0, 0);
+                        rowPanel.Children.Add(winInputs);
+                    }
+                }
 
                 _winDisplayRows.Add(new WinDisplayRow
                 {
@@ -1607,8 +1645,129 @@ namespace DisplayDimmer
             _selectedDisplayOption = opt;
             _settings.LastSelectedDevice = opt.IsAllDisplays ? "__ALL__" : (opt.Device != null ? opt.Device.DeviceName : "");
             RebuildDisplayTiles();
+            RebuildInputChips();
             ScheduleSettingsSave();
             SyncSlidersFromSelection();
+        }
+
+        private WrapPanel CreateInputChipsWrap(DisplayDevice dev, bool compact)
+        {
+            if (dev == null || !dev.SupportsInputSwitching) return null;
+            List<uint> codes = _displayManager.GetAvailableInputCodes(dev);
+            if (codes.Count == 0) return null;
+
+            WrapPanel wrap = new WrapPanel { Orientation = Orientation.Horizontal };
+            foreach (uint code in codes)
+            {
+                uint capturedCode = code;
+                DisplayDevice capturedDev = dev;
+                bool isCurrent = dev.CurrentInputCode == capturedCode;
+                string label = _displayManager.GetInputDisplayName(dev, capturedCode);
+
+                Border chip = new Border
+                {
+                    CornerRadius = new CornerRadius(IsWindowsFlyout ? 4 : 7),
+                    Padding = compact ? new Thickness(7, 2, 7, 2) : new Thickness(9, 4, 9, 4),
+                    Margin = new Thickness(0, 0, 5, 4),
+                    BorderThickness = new Thickness(1),
+                    Cursor = Cursors.Hand,
+                    Background = isCurrent
+                        ? new SolidColorBrush(_pal.Accent)
+                        : new SolidColorBrush(_pal.ControlBg),
+                    BorderBrush = isCurrent
+                        ? new SolidColorBrush(_pal.Accent)
+                        : new SolidColorBrush(_pal.ControlBorder)
+                };
+                TextBlock tb = new TextBlock
+                {
+                    Text = label,
+                    Foreground = new SolidColorBrush(isCurrent ? Colors.White : _pal.TextPrimary),
+                    FontSize = compact ? 10.5 : 11,
+                    FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal
+                };
+                chip.Child = tb;
+                chip.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+                {
+                    e.Handled = true;
+                    SwitchMonitorInput(capturedDev, capturedCode, false);
+                };
+                wrap.Children.Add(chip);
+            }
+            return wrap;
+        }
+
+        private void RebuildInputChips()
+        {
+            if (_inputSection == null || _inputChipsPanel == null) return;
+            _inputChipsPanel.Children.Clear();
+
+            if (IsWindowsFlyout || _settings == null || !_settings.ShowInputsInMainWindow)
+            {
+                _inputSection.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            List<DisplayDevice> inputDevs = new List<DisplayDevice>();
+            if (_selectedDisplayOption != null && !_selectedDisplayOption.IsAllDisplays && _selectedDisplayOption.Device != null)
+            {
+                if (_selectedDisplayOption.Device.SupportsInputSwitching)
+                {
+                    inputDevs.Add(_selectedDisplayOption.Device);
+                }
+            }
+            else
+            {
+                foreach (DisplayDevice d in _displayManager.GetDisplaysSnapshot())
+                {
+                    if (d.IsEnabled && d.SupportsInputSwitching) inputDevs.Add(d);
+                }
+            }
+
+            if (inputDevs.Count == 0)
+            {
+                _inputSection.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            for (int i = 0; i < inputDevs.Count; i++)
+            {
+                DisplayDevice dev = inputDevs[i];
+                if (inputDevs.Count > 1)
+                {
+                    _inputChipsPanel.Children.Add(new TextBlock
+                    {
+                        Text = dev.GetDisplayLabel(),
+                        Foreground = new SolidColorBrush(_pal.TextMuted),
+                        FontSize = 10.5,
+                        Margin = new Thickness(0, i == 0 ? 0 : 4, 0, 3)
+                    });
+                }
+                WrapPanel wrap = CreateInputChipsWrap(dev, false);
+                if (wrap != null) _inputChipsPanel.Children.Add(wrap);
+            }
+
+            _inputSection.Visibility = Visibility.Visible;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureInsideWorkArea));
+        }
+
+        private void SwitchMonitorInput(DisplayDevice dev, uint inputCode, bool fromHotkey)
+        {
+            if (dev == null) return;
+            _displayManager.SetInputSource(dev, inputCode);
+            RebuildInputChips();
+            if (IsWindowsFlyout) RebuildWinDisplayRows();
+            ScheduleSettingsSave();
+
+            string inputName = _displayManager.GetInputDisplayName(dev, inputCode);
+            string devLabel = !string.IsNullOrEmpty(dev.CustomName) ? dev.CustomName : (!string.IsNullOrEmpty(dev.FriendlyName) ? dev.FriendlyName : dev.GetDisplayLabel());
+            if (!fromHotkey)
+            {
+                ShowToast(string.Format("{0} · {1}", inputName, devLabel));
+            }
+            else if (!IsVisible && _settings != null && _settings.BrieflyShowOnLevelChange)
+            {
+                ShowOsdPopup(OsdMetricKind.Input, Strings.Get("InputChangedOsd"), "", inputName, devLabel, 1.0);
+            }
         }
 
         private void SetSlidersEnabled(bool enabled)
@@ -1996,6 +2155,74 @@ namespace DisplayDimmer
                 return;
             }
 
+            if (hk.Action == "SwitchDisplay")
+            {
+                List<DisplayOptionItem> singles = new List<DisplayOptionItem>();
+                foreach (DisplayOptionItem opt in _displayOptions)
+                {
+                    if (!opt.IsAllDisplays && opt.Device != null) singles.Add(opt);
+                }
+                if (singles.Count > 0)
+                {
+                    int curIdx = -1;
+                    for (int i = 0; i < singles.Count; i++)
+                    {
+                        if (_selectedDisplayOption != null && ReferenceEquals(singles[i].Device, _selectedDisplayOption.Device))
+                        {
+                            curIdx = i;
+                            break;
+                        }
+                    }
+                    DisplayOptionItem nextOpt = singles[(curIdx + 1) % singles.Count];
+                    SelectDisplayOption(nextOpt);
+                    if (!IsVisible && _settings != null && _settings.BrieflyShowOnLevelChange && nextOpt.Device != null)
+                    {
+                        string devName = !string.IsNullOrEmpty(nextOpt.Device.CustomName) ? nextOpt.Device.CustomName : nextOpt.Device.GetDisplayLabel();
+                        ShowOsdPopup(OsdMetricKind.Input, Strings.Get("DisplaySelectedOsd"), "", nextOpt.Device.Brightness + "%", devName, nextOpt.Device.Brightness / 100.0);
+                    }
+                }
+                return;
+            }
+
+            if (hk.Action == "CycleInput" || hk.Action == "SetInput" || hk.Action == "PreviousInput")
+            {
+                List<DisplayDevice> inputTargets = _displayManager.ResolveTargets(hk.TargetDisplay, GetCurrentlySelectedDevice());
+                DisplayDevice switchedDev = null;
+                uint switchedCode = 0;
+                foreach (DisplayDevice d in inputTargets)
+                {
+                    if (!d.SupportsInputSwitching) continue;
+                    if (hk.Action == "CycleInput")
+                    {
+                        switchedCode = _displayManager.CycleInputSource(d, 1);
+                    }
+                    else if (hk.Action == "PreviousInput")
+                    {
+                        switchedCode = _displayManager.SwitchToPreviousInput(d);
+                    }
+                    else
+                    {
+                        uint req = hk.InputCode != 0 ? hk.InputCode : 0x11;
+                        _displayManager.SetInputSource(d, req);
+                        switchedCode = req;
+                    }
+                    if (switchedDev == null) switchedDev = d;
+                }
+                if (switchedDev != null && switchedCode != 0)
+                {
+                    RebuildInputChips();
+                    if (IsWindowsFlyout) RebuildWinDisplayRows();
+                    ScheduleSettingsSave();
+                    if (!IsVisible && _settings != null && _settings.BrieflyShowOnLevelChange)
+                    {
+                        string inName = _displayManager.GetInputDisplayName(switchedDev, switchedCode);
+                        string devName = !string.IsNullOrEmpty(switchedDev.CustomName) ? switchedDev.CustomName : (!string.IsNullOrEmpty(switchedDev.FriendlyName) ? switchedDev.FriendlyName : switchedDev.GetDisplayLabel());
+                        ShowOsdPopup(OsdMetricKind.Input, Strings.Get("InputChangedOsd"), "", inName, devName, 1.0);
+                    }
+                }
+                return;
+            }
+
             List<DisplayDevice> targets = _displayManager.ResolveTargets(hk.TargetDisplay, GetCurrentlySelectedDevice());
             int step = Math.Max(1, hk.Step);
             int targetPercent = Math.Max(0, Math.Min(100, hk.Step));
@@ -2368,6 +2595,10 @@ namespace DisplayDimmer
                 _settings.ShowTemperatureInMainWindow,
                 delegate(bool v) { _settings.ShowTemperatureInMainWindow = v; ApplyFlyoutSectionVisibility(); ScheduleSettingsSave(); }));
             stack.Children.Add(CreateFilterToggleRow(
+                Strings.Get("InputSourceLabel"),
+                _settings.ShowInputsInMainWindow,
+                delegate(bool v) { _settings.ShowInputsInMainWindow = v; RebuildInputChips(); if (IsWindowsFlyout) RebuildWinDisplayRows(); ApplyFlyoutSectionVisibility(); ScheduleSettingsSave(); }));
+            stack.Children.Add(CreateFilterToggleRow(
                 Strings.Get("ModesLabel"),
                 _settings.ShowPresetsInMainWindow,
                 delegate(bool v) { _settings.ShowPresetsInMainWindow = v; RebuildPresetChips(); ApplyFlyoutSectionVisibility(); ScheduleSettingsSave(); }));
@@ -2409,6 +2640,10 @@ namespace DisplayDimmer
                 _contrastSection.Visibility = _settings.ShowContrastInMainWindow ? Visibility.Visible : Visibility.Collapsed;
             if (_tempSection != null)
                 _tempSection.Visibility = _settings.ShowTemperatureInMainWindow ? Visibility.Visible : Visibility.Collapsed;
+            if (_inputSection != null)
+                _inputSection.Visibility = (!winMode && _settings.ShowInputsInMainWindow && _inputChipsPanel != null && _inputChipsPanel.Children.Count > 0)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
             if (_presetStripContainer != null)
                 _presetStripContainer.Visibility = (_settings.ShowPresetsInMainWindow && _settings.Presets != null && _settings.Presets.Count > 0)
                     ? Visibility.Visible
