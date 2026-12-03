@@ -2322,25 +2322,6 @@ namespace DisplayDimmer
 
         private void BuildGeneralAppearanceSection(StackPanel root)
         {
-            // Flyout window style selector: Tarus (default) / Windows
-            root.Children.Add(CreateGroupTitle(Strings.Get("FlyoutStyleLabel"), Strings.Get("FlyoutStyleDesc")));
-            StackPanel flyoutStyleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 14) };
-            flyoutStyleRow.Children.Add(CreateChoicePill(Strings.Get("FlyoutStyleTarus"), _draft.FlyoutStyle != "windows", delegate
-            {
-                _draft.FlyoutStyle = "tarus";
-                CommitNow(false);
-                RenderActiveTab();
-            }));
-            flyoutStyleRow.Children.Add(CreateChoicePill(Strings.Get("FlyoutStyleWindows"), _draft.FlyoutStyle == "windows", delegate
-            {
-                _draft.FlyoutStyle = "windows";
-                CommitNow(false);
-                RenderActiveTab();
-            }));
-            root.Children.Add(flyoutStyleRow);
-
-            root.Children.Add(CreateContentDivider());
-
             // Tarus Ecosystem 3-Column Theme Grid (ozluk/tarus-standartlar.md)
             root.Children.Add(CreateGroupTitle(Strings.Get("ThemeLabel"), Strings.Get("ThemeDesc")));
 
@@ -2446,6 +2427,25 @@ namespace DisplayDimmer
                 themeGrid.Children.Add(card);
             }
             root.Children.Add(themeGrid);
+
+            root.Children.Add(CreateContentDivider());
+
+            // Flyout window style selector: Tarus (default) / Windows
+            root.Children.Add(CreateGroupTitle(Strings.Get("FlyoutStyleLabel"), Strings.Get("FlyoutStyleDesc")));
+            StackPanel flyoutStyleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 14) };
+            flyoutStyleRow.Children.Add(CreateChoicePill(Strings.Get("FlyoutStyleTarus"), _draft.FlyoutStyle != "windows", delegate
+            {
+                _draft.FlyoutStyle = "tarus";
+                CommitNow(false);
+                RenderActiveTab();
+            }));
+            flyoutStyleRow.Children.Add(CreateChoicePill(Strings.Get("FlyoutStyleWindows"), _draft.FlyoutStyle == "windows", delegate
+            {
+                _draft.FlyoutStyle = "windows";
+                CommitNow(false);
+                RenderActiveTab();
+            }));
+            root.Children.Add(flyoutStyleRow);
 
             root.Children.Add(CreateContentDivider());
 
