@@ -230,23 +230,49 @@ namespace DisplayDimmer
             Application app = new Application();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+            ExportScreenshotsForLang(app, outDir, "tr", "");
+            ExportScreenshotsForLang(app, outDir, "en", "-en");
+            Console.WriteLine("Screenshots exported to " + outDir);
+        }
+
+        private static void LocalizePresetNamesForLang(AppSettings s, string lang)
+        {
+            if (s == null || s.Presets == null || lang != "en") return;
+            foreach (PresetItem p in s.Presets)
+            {
+                if (p.BuiltInKey == "movie" || p.Name == "Film gecesi") p.Name = "Movie night";
+                else if (p.BuiltInKey == "daylight" || p.Name == "Gündüz ışığı") p.Name = "Daylight work";
+                else if (p.BuiltInKey == "work" || p.Name == "Çalışma") p.Name = "Evening work";
+                else if (p.BuiltInKey == "custom" || p.Name == "Özel") p.Name = "Custom";
+            }
+        }
+
+        private static void ExportScreenshotsForLang(Application app, string outDir, string lang, string suffix)
+        {
             AppSettings sTarus = SettingsManager.Load();
-            sTarus.Language = "tr";
+            sTarus.Language = lang;
+            Strings.Current = lang == "en" ? AppLanguage.English : AppLanguage.Turkish;
             sTarus.FlyoutStyle = "tarus";
             if (string.IsNullOrEmpty(sTarus.ThemeMode) || sTarus.ThemeMode == "system") sTarus.ThemeMode = "karanlik";
+            LocalizePresetNamesForLang(sTarus, lang);
+
             MainWindow winTarus = new MainWindow(sTarus, 0, true);
-            SaveWindowContentPng(winTarus, 388, 0, System.IO.Path.Combine(outDir, "parla-flyout.png"));
+            SaveWindowContentPng(winTarus, 388, 0, System.IO.Path.Combine(outDir, "parla-flyout" + suffix + ".png"));
             winTarus.ForceShutdownCleanup();
 
             AppSettings sWin = SettingsManager.Load();
-            sWin.Language = "tr";
+            sWin.Language = lang;
+            Strings.Current = lang == "en" ? AppLanguage.English : AppLanguage.Turkish;
             sWin.FlyoutStyle = "windows";
+            LocalizePresetNamesForLang(sWin, lang);
+
             MainWindow winWin = new MainWindow(sWin, 0, true);
-            SaveWindowContentPng(winWin, 388, 0, System.IO.Path.Combine(outDir, "parla-windows.png"));
+            SaveWindowContentPng(winWin, 388, 0, System.IO.Path.Combine(outDir, "parla-windows" + suffix + ".png"));
             winWin.ForceShutdownCleanup();
 
             using (DisplayManager dm = new DisplayManager(sTarus))
             {
+                Strings.Current = lang == "en" ? AppLanguage.English : AppLanguage.Turkish;
                 dm.RefreshDisplays();
                 SettingsWindow sw = new SettingsWindow(dm, sTarus, null, null, null, null, null);
                 sw.ShowInTaskbar = false;
@@ -259,10 +285,9 @@ namespace DisplayDimmer
                     app.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { }));
                     Thread.Sleep(25);
                 }
-                SaveWindowContentPng(sw, 760, 570, System.IO.Path.Combine(outDir, "parla-settings.png"));
+                SaveWindowContentPng(sw, 760, 570, System.IO.Path.Combine(outDir, "parla-settings" + suffix + ".png"));
                 sw.Close();
             }
-            Console.WriteLine("Screenshots exported to " + outDir);
         }
     }
 }

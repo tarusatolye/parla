@@ -12,9 +12,9 @@
 
 | Tarus Style | Windows Style |
 |---|---|
-| ![Parla Tarus Style](docs/screenshots/parla-flyout.png) | ![Parla Windows Style](docs/screenshots/parla-windows.png) |
+| ![Parla Tarus Style](docs/screenshots/parla-flyout-en.png) | ![Parla Windows Style](docs/screenshots/parla-windows-en.png) |
 
-![Parla Settings Window](docs/screenshots/parla-settings.png)
+![Parla Settings Window](docs/screenshots/parla-settings-en.png)
 
 ## Key Features
 
