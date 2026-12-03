@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
@@ -2219,6 +2219,25 @@ namespace DisplayDimmer
 
         private void BuildGeneralAppearanceSection(StackPanel root)
         {
+            // Flyout window style selector: Tarus (default) / Windows
+            root.Children.Add(CreateGroupTitle(Strings.Get("FlyoutStyleLabel"), Strings.Get("FlyoutStyleDesc")));
+            StackPanel flyoutStyleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 14) };
+            flyoutStyleRow.Children.Add(CreateChoicePill(Strings.Get("FlyoutStyleTarus"), _draft.FlyoutStyle != "windows", delegate
+            {
+                _draft.FlyoutStyle = "tarus";
+                CommitNow(false);
+                RenderActiveTab();
+            }));
+            flyoutStyleRow.Children.Add(CreateChoicePill(Strings.Get("FlyoutStyleWindows"), _draft.FlyoutStyle == "windows", delegate
+            {
+                _draft.FlyoutStyle = "windows";
+                CommitNow(false);
+                RenderActiveTab();
+            }));
+            root.Children.Add(flyoutStyleRow);
+
+            root.Children.Add(CreateContentDivider());
+
             // Tarus Ecosystem 3-Column Theme Grid (ozluk/tarus-standartlar.md)
             root.Children.Add(CreateGroupTitle(Strings.Get("ThemeLabel"), Strings.Get("ThemeDesc")));
 
@@ -2539,8 +2558,22 @@ namespace DisplayDimmer
                 try { Process.Start(new ProcessStartInfo("mailto:yazilim@tarus.tr") { UseShellExecute = true }); } catch { }
             };
 
+            Button eulaBtn = new Button
+            {
+                Content = "Kullanım Sözleşmesi",
+                Style = (Style)Resources["PillChoiceButton"],
+                Foreground = new SolidColorBrush(_pal.LinkBlue),
+                Margin = new Thickness(0, 0, 8, 4),
+                ToolTip = "https://github.com/tarusatolye/parla/blob/main/KULLANIM-SOZLESMESI.md"
+            };
+            eulaBtn.Click += delegate
+            {
+                try { Process.Start(new ProcessStartInfo("https://github.com/tarusatolye/parla/blob/main/KULLANIM-SOZLESMESI.md") { UseShellExecute = true }); } catch { }
+            };
+
             linksRow.Children.Add(webBtn);
             linksRow.Children.Add(mailBtn);
+            linksRow.Children.Add(eulaBtn);
             contactSp.Children.Add(linksRow);
             contactCard.Child = contactSp;
             Grid.SetColumn(contactCard, 2);

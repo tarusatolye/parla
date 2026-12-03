@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Windows;
@@ -186,7 +186,7 @@ namespace DisplayDimmer
                 sw.Close();
             }
 
-            OsdPopupWindow osd = new OsdPopupWindow(TarusPalette.Create(settings.ThemeMode, settings.AccentColorHex), settings.FlyoutOpacity);
+            OsdPopupWindow osd = new OsdPopupWindow(settings.FlyoutStyle == "windows" ? TarusPalette.CreateWindowsFlyout() : TarusPalette.Create(settings.ThemeMode, settings.AccentColorHex), settings.FlyoutOpacity);
             osd.Measure(new Size(312, 84));
             osd.Arrange(new Rect(0, 0, 312, 84));
             osd.UpdateLayout();

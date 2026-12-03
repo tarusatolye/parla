@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace DisplayDimmer
@@ -205,6 +205,12 @@ namespace DisplayDimmer
             { "ThemeViolet", "Menekşe" },
             { "ThemeSand", "Kum" },
             { "ThemeAccentDefault", "Tema varsayılanı" },
+            { "FlyoutStyleLabel", "Pencere stili" },
+            { "FlyoutStyleDesc", "Parla penceresinin g\u00f6r\u00fcn\u00fcm\u00fc: Tarus (varsay\u0131lan) veya Windows tasar\u0131m\u0131." },
+            { "FlyoutStyleTarus", "Tarus" },
+            { "FlyoutStyleWindows", "Windows" },
+            { "WinFlyoutTitle", "Parlakl\u0131\u011f\u0131 Ayarla" },
+            { "WinLinkTooltip", "T\u00fcm ekranlar\u0131 ba\u011fla" },
             { "TestNow", "Test et" },
             { "CopyCommands", "Kopyala" },
             { "Copied", "Kopyalandı" },
@@ -408,6 +414,12 @@ namespace DisplayDimmer
             { "ThemeViolet", "Violet" },
             { "ThemeSand", "Sand" },
             { "ThemeAccentDefault", "Theme default" },
+            { "FlyoutStyleLabel", "Window style" },
+            { "FlyoutStyleDesc", "Look of the Parla flyout: Tarus (default) or Windows design." },
+            { "FlyoutStyleTarus", "Tarus" },
+            { "FlyoutStyleWindows", "Windows" },
+            { "WinFlyoutTitle", "Adjust Brightness" },
+            { "WinLinkTooltip", "Link all displays" },
             { "TestNow", "Test" },
             { "CopyCommands", "Copy" },
             { "Copied", "Copied" },

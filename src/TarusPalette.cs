@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -243,6 +243,56 @@ namespace DisplayDimmer
         /// Derives the System theme directly from the Windows Taskbar color & theme
         /// (SystemUsesLightTheme + ColorPrevalence + DWM Accent/Colorization color).
         /// </summary>
+        /// <summary>
+        /// Windows-native flyout palette (Windows 11 style): follows Windows app light/dark mode and system accent color.
+        /// </summary>
+        public static TarusPalette CreateWindowsFlyout()
+        {
+            bool light = IsWindowsAppsLight();
+            Color accent = ReadWindowsAccentColor(Rgb(0, 120, 212));
+            if (!light && RelativeLuminance(accent) < 0.28) accent = Blend(accent, Rgb(255, 255, 255), 0.25);
+            Color accentHover = light ? Blend(accent, Rgb(0, 0, 0), 0.12) : Blend(accent, Rgb(255, 255, 255), 0.16);
+            TarusPalette p = new TarusPalette();
+            p.ThemeId = "windows";
+            if (light)
+            {
+                BuildFromTokens(p, true,
+                    Rgb(243, 243, 243), Rgb(243, 243, 243), Rgb(251, 251, 251),
+                    Rgb(204, 204, 204), Rgb(26, 26, 26), Rgb(70, 70, 70), Rgb(96, 96, 96),
+                    accent, accentHover, Rgb(16, 124, 16), "");
+                p.TrackUnfilled = Rgb(138, 138, 138);
+            }
+            else
+            {
+                BuildFromTokens(p, false,
+                    Rgb(32, 32, 32), Rgb(32, 32, 32), Rgb(43, 43, 43),
+                    Rgb(58, 58, 58), Rgb(255, 255, 255), Rgb(214, 214, 214), Rgb(166, 166, 166),
+                    accent, accentHover, Rgb(108, 203, 95), "");
+                p.TrackUnfilled = Rgb(118, 118, 118);
+            }
+            p.WindowBg = light ? Rgb(243, 243, 243) : Rgb(32, 32, 32);
+            p.WindowBorder = light ? Rgb(190, 190, 190) : Rgb(64, 64, 64);
+            return p;
+        }
+
+        public static bool IsWindowsAppsLight()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", false))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue("AppsUseLightTheme");
+                        if (val != null) return Convert.ToInt32(val) == 1;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
         private static void BuildTaskbarSystemPalette(TarusPalette p, string accentOverrideHex)
         {
             bool taskbarLight = IsWindowsTaskbarLight();

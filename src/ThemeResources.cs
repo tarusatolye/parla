@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -561,6 +561,73 @@ namespace DisplayDimmer
                             </Grid>
                         </Popup>
                     </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Windows-style flat slider: thin track, accent fill, pill thumb -->
+    <Style x:Key='WinSliderThumb' TargetType='Thumb'>
+        <Setter Property='Width' Value='8'/>
+        <Setter Property='Height' Value='20'/>
+        <Setter Property='Cursor' Value='Hand'/>
+        <Setter Property='Template'>
+            <Setter.Value>
+                <ControlTemplate TargetType='Thumb'>
+                    <Border x:Name='Pill' CornerRadius='4' Background='{ACCENT}'/>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property='IsMouseOver' Value='True'>
+                            <Setter TargetName='Pill' Property='Background' Value='{ACCENT_HOVER}'/>
+                        </Trigger>
+                        <Trigger Property='IsDragging' Value='True'>
+                            <Setter TargetName='Pill' Property='Background' Value='{ACCENT_HOVER}'/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key='WinSliderStyle' TargetType='Slider'>
+        <Setter Property='Height' Value='26'/>
+        <Setter Property='IsMoveToPointEnabled' Value='True'/>
+        <Setter Property='SnapsToDevicePixels' Value='True'/>
+        <Setter Property='Template'>
+            <Setter.Value>
+                <ControlTemplate TargetType='Slider'>
+                    <Grid VerticalAlignment='Center' Background='Transparent'>
+                        <Border Height='2' Background='{TRACK_UNFILLED}' VerticalAlignment='Center'/>
+                        <Track x:Name='PART_Track' VerticalAlignment='Center'>
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command='Slider.DecreaseLarge' Focusable='False' Cursor='Hand'>
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType='RepeatButton'>
+                                            <Grid Height='20' Background='Transparent'>
+                                                <Border Height='2' VerticalAlignment='Center' Background='{ACCENT}'/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command='Slider.IncreaseLarge' Focusable='False' Cursor='Hand'>
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType='RepeatButton'>
+                                            <Border Height='20' Background='Transparent'/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style='{StaticResource WinSliderThumb}'/>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property='IsEnabled' Value='False'>
+                            <Setter Property='Opacity' Value='0.42'/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
@@ -90,6 +90,23 @@ namespace DisplayDimmer
         private StackPanel _displayTilesPanel;
         private readonly List<DisplayOptionItem> _displayOptions = new List<DisplayOptionItem>();
         private DisplayOptionItem _selectedDisplayOption;
+        private StackPanel _winDisplayRowsPanel;
+        private readonly List<WinDisplayRow> _winDisplayRows = new List<WinDisplayRow>();
+        private Button _winLinkBtn;
+        private bool _winLinkedAll = false;
+
+        private class WinDisplayRow
+        {
+            public DisplayDevice Device;
+            public Slider Slider;
+            public TextBlock ValueText;
+            public TextBlock NameText;
+        }
+
+        private bool IsWindowsFlyout
+        {
+            get { return _settings != null && string.Equals(_settings.FlyoutStyle, "windows", StringComparison.OrdinalIgnoreCase); }
+        }
         private StackPanel _brightnessSection;
         private TextBlock _brightnessLabel;
         private TextBlock _brightnessValueText;
@@ -232,7 +249,9 @@ namespace DisplayDimmer
 
         private void RebuildUiWithTheme()
         {
-            _pal = TarusPalette.Create(_settings.ThemeMode, _settings.AccentColorHex);
+            _pal = IsWindowsFlyout
+                ? TarusPalette.CreateWindowsFlyout()
+                : TarusPalette.Create(_settings.ThemeMode, _settings.AccentColorHex);
             Resources.MergedDictionaries.Clear();
             Resources.MergedDictionaries.Add(ThemeResources.CreateResourceDictionary(_pal));
 
@@ -256,15 +275,17 @@ namespace DisplayDimmer
 
         private void BuildUi()
         {
+            bool winMode = IsWindowsFlyout;
             Grid rootGrid = new Grid { Margin = new Thickness(12) };
 
             byte alpha = (byte)Math.Max(195, Math.Min(255, (int)Math.Round(_settings.FlyoutOpacity * 255.0)));
             Color bg = Color.FromArgb(alpha, _pal.WindowBg.R, _pal.WindowBg.G, _pal.WindowBg.B);
+            CornerRadius cardRadius = new CornerRadius(winMode ? 6 : 12);
 
             // Sibling shadow plate so DropShadowEffect NEVER rasterizes text/controls into a blurry bitmap!
             Border shadowPlate = new Border
             {
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = cardRadius,
                 Background = new SolidColorBrush(bg),
                 IsHitTestVisible = false,
                 Effect = new DropShadowEffect
@@ -278,11 +299,11 @@ namespace DisplayDimmer
 
             _cardBorder = new Border
             {
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = cardRadius,
                 Background = new SolidColorBrush(bg),
                 BorderBrush = new SolidColorBrush(_pal.WindowBorder),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(16, 14, 16, 16)
+                Padding = winMode ? new Thickness(18, 16, 18, 16) : new Thickness(16, 14, 16, 16)
             };
 
             StackPanel cardStack = new StackPanel();
@@ -290,7 +311,7 @@ namespace DisplayDimmer
             // Header Bar (draggable)
             Grid headerGrid = new Grid
             {
-                Margin = new Thickness(0, 0, 0, 12),
+                Margin = new Thickness(0, 0, 0, winMode ? 14 : 12),
                 Background = Brushes.Transparent
             };
             headerGrid.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
@@ -300,98 +321,173 @@ namespace DisplayDimmer
                     try { DragMove(); } catch { }
                 }
             };
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            _appIconImg = new Image
+            if (winMode)
             {
-                Source = IconFactory.CreateWpfIcon(128, _pal.IsLight),
-                Width = 21,
-                Height = 21,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 9, 0)
-            };
-            RenderOptions.SetBitmapScalingMode(_appIconImg, BitmapScalingMode.Fant);
-            Grid.SetColumn(_appIconImg, 0);
-            headerGrid.Children.Add(_appIconImg);
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            StackPanel titleArea = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            _titleText = new TextBlock
-            {
-                Text = "Parla",
-                Foreground = new SolidColorBrush(_pal.TextWhite),
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            titleArea.Children.Add(_titleText);
+                _appIconImg = null;
+                _modeBadgeBorder = null;
+                _modeBadgeText = null;
+                _minimizeBtn = null;
 
-            _modeBadgeBorder = new Border
-            {
-                CornerRadius = new CornerRadius(4),
-                Background = new SolidColorBrush(Color.FromArgb(40, _pal.Accent.R, _pal.Accent.G, _pal.Accent.B)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(90, _pal.Accent.R, _pal.Accent.G, _pal.Accent.B)),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(5, 1, 5, 1),
-                Margin = new Thickness(8, 1, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            _modeBadgeText = new TextBlock
-            {
-                Text = "DDC/CI",
-                Foreground = new SolidColorBrush(_pal.LinkBlue),
-                FontFamily = TarusPalette.MonoFont,
-                FontSize = 10,
-                FontWeight = FontWeights.Medium
-            };
-            _modeBadgeBorder.Child = _modeBadgeText;
-            titleArea.Children.Add(_modeBadgeBorder);
-            Grid.SetColumn(titleArea, 1);
-            headerGrid.Children.Add(titleArea);
+                _titleText = new TextBlock
+                {
+                    Text = Strings.Get("WinFlyoutTitle"),
+                    Foreground = new SolidColorBrush(_pal.TextWhite),
+                    FontSize = 18,
+                    FontWeight = FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(_titleText, 0);
+                headerGrid.Children.Add(_titleText);
 
-            StackPanel windowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                StackPanel windowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-            // Clean, crisp minimal 6-tooth outlined gear icon (clear & uncluttered at 13.5px)
-            _settingsBtn = CreateVectorHeaderButton(
-                "M 10.02,5.08 L 10.21,1.86 L 13.79,1.86 L 13.98,5.08 A 7.2,7.2 0 0 1 17,6.82 L 19.89,5.38 L 21.68,8.48 L 18.99,10.26 A 7.2,7.2 0 0 1 18.99,13.74 L 21.68,15.52 L 19.89,18.62 L 17,17.18 A 7.2,7.2 0 0 1 13.98,18.92 L 13.79,22.14 L 10.21,22.14 L 10.02,18.92 A 7.2,7.2 0 0 1 7,17.18 L 4.11,18.62 L 2.32,15.52 L 5.01,13.74 A 7.2,7.2 0 0 1 5.01,10.26 L 2.32,8.48 L 4.11,5.38 L 7,6.82 A 7.2,7.2 0 0 1 10.02,5.08 Z M 15.2,12 A 3.2,3.2 0 1 0 8.8,12 A 3.2,3.2 0 1 0 15.2,12");
-            System.Windows.Shapes.Path gearPath = _settingsBtn.Content as System.Windows.Shapes.Path;
-            if (gearPath != null)
-            {
-                gearPath.Width = 13.5;
-                gearPath.Height = 13.5;
-                gearPath.StrokeThickness = 1.35;
-                gearPath.SnapsToDevicePixels = false;
+                _winLinkBtn = CreateVectorHeaderButton("M 9.5,6.5 L 11,5 A 3,3 0 0 1 15.2,9.2 L 13,11.4 A 3,3 0 0 1 9,11.5 M 6.5,9.5 L 5,11 A 3,3 0 0 0 9.2,15.2 L 11.4,13 A 3,3 0 0 0 11.5,9");
+                _winLinkBtn.ToolTip = Strings.Get("WinLinkTooltip");
+                _winLinkBtn.Click += delegate
+                {
+                    _winLinkedAll = !_winLinkedAll;
+                    UpdateWinLinkButtonState();
+                };
+
+                _filterBtn = CreateVectorHeaderButton("M 2.5,3.5 L 13.5,3.5 L 9.5,8.2 L 9.5,12.5 L 6.5,11.2 L 6.5,8.2 Z");
+                _filterBtn.Margin = new Thickness(4, 0, 0, 0);
+                _filterBtn.ToolTip = Strings.Get("FilterTooltip");
+                _filterBtn.Click += delegate { ToggleFilterMenu(); };
+
+                _refreshBtn = CreateVectorHeaderButton("M13,8 A5,5 0 1 1 11.5,4.5 M11.8,2.2 L12,5 L9.2,4.8");
+                _refreshBtn.Margin = new Thickness(4, 0, 0, 0);
+                _refreshBtn.Click += delegate { RefreshDisplaysAndReapply(true); };
+
+                _settingsBtn = CreateVectorHeaderButton(
+                    "M 10.02,5.08 L 10.21,1.86 L 13.79,1.86 L 13.98,5.08 A 7.2,7.2 0 0 1 17,6.82 L 19.89,5.38 L 21.68,8.48 L 18.99,10.26 A 7.2,7.2 0 0 1 18.99,13.74 L 21.68,15.52 L 19.89,18.62 L 17,17.18 A 7.2,7.2 0 0 1 13.98,18.92 L 13.79,22.14 L 10.21,22.14 L 10.02,18.92 A 7.2,7.2 0 0 1 7,17.18 L 4.11,18.62 L 2.32,15.52 L 5.01,13.74 A 7.2,7.2 0 0 1 5.01,10.26 L 2.32,8.48 L 4.11,5.38 L 7,6.82 A 7.2,7.2 0 0 1 10.02,5.08 Z M 15.2,12 A 3.2,3.2 0 1 0 8.8,12 A 3.2,3.2 0 1 0 15.2,12");
+                System.Windows.Shapes.Path gearPath = _settingsBtn.Content as System.Windows.Shapes.Path;
+                if (gearPath != null)
+                {
+                    gearPath.Width = 15;
+                    gearPath.Height = 15;
+                    gearPath.StrokeThickness = 1.35;
+                    gearPath.SnapsToDevicePixels = false;
+                }
+                _settingsBtn.Margin = new Thickness(4, 0, 0, 0);
+                _settingsBtn.ToolTip = Strings.Get("Settings");
+                _settingsBtn.Click += delegate { OpenSettingsWindow(); };
+
+                windowBtns.Children.Add(_winLinkBtn);
+                windowBtns.Children.Add(_filterBtn);
+                windowBtns.Children.Add(_refreshBtn);
+                windowBtns.Children.Add(_settingsBtn);
+                Grid.SetColumn(windowBtns, 1);
+                headerGrid.Children.Add(windowBtns);
             }
-            _settingsBtn.ToolTip = Strings.Get("Settings");
-            _settingsBtn.Click += delegate { OpenSettingsWindow(); };
+            else
+            {
+                _winLinkBtn = null;
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            // Filter button: between Settings (left) and Refresh Displays (right)
-            _filterBtn = CreateVectorHeaderButton("M 2.5,3.5 L 13.5,3.5 L 9.5,8.2 L 9.5,12.5 L 6.5,11.2 L 6.5,8.2 Z");
-            _filterBtn.Margin = new Thickness(2, 0, 0, 0);
-            _filterBtn.ToolTip = Strings.Get("FilterTooltip");
-            _filterBtn.Click += delegate { ToggleFilterMenu(); };
+                _appIconImg = new Image
+                {
+                    Source = IconFactory.CreateWpfIcon(128, _pal.IsLight),
+                    Width = 21,
+                    Height = 21,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 9, 0)
+                };
+                RenderOptions.SetBitmapScalingMode(_appIconImg, BitmapScalingMode.Fant);
+                Grid.SetColumn(_appIconImg, 0);
+                headerGrid.Children.Add(_appIconImg);
 
-            _refreshBtn = CreateVectorHeaderButton("M13,8 A5,5 0 1 1 11.5,4.5 M11.8,2.2 L12,5 L9.2,4.8");
-            _refreshBtn.Margin = new Thickness(2, 0, 0, 0);
-            _refreshBtn.Click += delegate { RefreshDisplaysAndReapply(true); };
+                StackPanel titleArea = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                _titleText = new TextBlock
+                {
+                    Text = "Parla",
+                    Foreground = new SolidColorBrush(_pal.TextWhite),
+                    FontSize = 14,
+                    FontWeight = FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                titleArea.Children.Add(_titleText);
 
-            _minimizeBtn = CreateVectorHeaderButton("M3,8 L13,8");
-            _minimizeBtn.Margin = new Thickness(2, 0, 0, 0);
-            _minimizeBtn.Click += delegate { CloseFilterMenu(); Hide(); };
+                _modeBadgeBorder = new Border
+                {
+                    CornerRadius = new CornerRadius(4),
+                    Background = new SolidColorBrush(Color.FromArgb(40, _pal.Accent.R, _pal.Accent.G, _pal.Accent.B)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(90, _pal.Accent.R, _pal.Accent.G, _pal.Accent.B)),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(5, 1, 5, 1),
+                    Margin = new Thickness(8, 1, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                _modeBadgeText = new TextBlock
+                {
+                    Text = "DDC/CI",
+                    Foreground = new SolidColorBrush(_pal.LinkBlue),
+                    FontFamily = TarusPalette.MonoFont,
+                    FontSize = 10,
+                    FontWeight = FontWeights.Medium
+                };
+                _modeBadgeBorder.Child = _modeBadgeText;
+                titleArea.Children.Add(_modeBadgeBorder);
+                Grid.SetColumn(titleArea, 1);
+                headerGrid.Children.Add(titleArea);
 
-            windowBtns.Children.Add(_settingsBtn);
-            windowBtns.Children.Add(_filterBtn);
-            windowBtns.Children.Add(_refreshBtn);
-            windowBtns.Children.Add(_minimizeBtn);
-            Grid.SetColumn(windowBtns, 2);
-            headerGrid.Children.Add(windowBtns);
+                StackPanel windowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+                // Clean, crisp minimal 6-tooth outlined gear icon (clear & uncluttered at 13.5px)
+                _settingsBtn = CreateVectorHeaderButton(
+                    "M 10.02,5.08 L 10.21,1.86 L 13.79,1.86 L 13.98,5.08 A 7.2,7.2 0 0 1 17,6.82 L 19.89,5.38 L 21.68,8.48 L 18.99,10.26 A 7.2,7.2 0 0 1 18.99,13.74 L 21.68,15.52 L 19.89,18.62 L 17,17.18 A 7.2,7.2 0 0 1 13.98,18.92 L 13.79,22.14 L 10.21,22.14 L 10.02,18.92 A 7.2,7.2 0 0 1 7,17.18 L 4.11,18.62 L 2.32,15.52 L 5.01,13.74 A 7.2,7.2 0 0 1 5.01,10.26 L 2.32,8.48 L 4.11,5.38 L 7,6.82 A 7.2,7.2 0 0 1 10.02,5.08 Z M 15.2,12 A 3.2,3.2 0 1 0 8.8,12 A 3.2,3.2 0 1 0 15.2,12");
+                System.Windows.Shapes.Path gearPath = _settingsBtn.Content as System.Windows.Shapes.Path;
+                if (gearPath != null)
+                {
+                    gearPath.Width = 13.5;
+                    gearPath.Height = 13.5;
+                    gearPath.StrokeThickness = 1.35;
+                    gearPath.SnapsToDevicePixels = false;
+                }
+                _settingsBtn.ToolTip = Strings.Get("Settings");
+                _settingsBtn.Click += delegate { OpenSettingsWindow(); };
+
+                // Filter button: between Settings (left) and Refresh Displays (right)
+                _filterBtn = CreateVectorHeaderButton("M 2.5,3.5 L 13.5,3.5 L 9.5,8.2 L 9.5,12.5 L 6.5,11.2 L 6.5,8.2 Z");
+                _filterBtn.Margin = new Thickness(2, 0, 0, 0);
+                _filterBtn.ToolTip = Strings.Get("FilterTooltip");
+                _filterBtn.Click += delegate { ToggleFilterMenu(); };
+
+                _refreshBtn = CreateVectorHeaderButton("M13,8 A5,5 0 1 1 11.5,4.5 M11.8,2.2 L12,5 L9.2,4.8");
+                _refreshBtn.Margin = new Thickness(2, 0, 0, 0);
+                _refreshBtn.Click += delegate { RefreshDisplaysAndReapply(true); };
+
+                _minimizeBtn = CreateVectorHeaderButton("M3,8 L13,8");
+                _minimizeBtn.Margin = new Thickness(2, 0, 0, 0);
+                _minimizeBtn.Click += delegate { CloseFilterMenu(); Hide(); };
+
+                windowBtns.Children.Add(_settingsBtn);
+                windowBtns.Children.Add(_filterBtn);
+                windowBtns.Children.Add(_refreshBtn);
+                windowBtns.Children.Add(_minimizeBtn);
+                Grid.SetColumn(windowBtns, 2);
+                headerGrid.Children.Add(windowBtns);
+            }
             cardStack.Children.Add(headerGrid);
+
+            // Windows-style per-display rows container
+            _winDisplayRowsPanel = new StackPanel
+            {
+                Margin = new Thickness(0, 0, 0, 4),
+                Visibility = winMode ? Visibility.Visible : Visibility.Collapsed
+            };
+            cardStack.Children.Add(_winDisplayRowsPanel);
 
             // Display Tiles Container (replaces dropdown listbox with sleek selectable boxes + All box)
             _displayTilesPanel = new StackPanel
             {
-                Margin = new Thickness(0, 0, 0, 14)
+                Margin = new Thickness(0, 0, 0, 14),
+                Visibility = winMode ? Visibility.Collapsed : Visibility.Visible
             };
             cardStack.Children.Add(_displayTilesPanel);
 
@@ -418,7 +514,7 @@ namespace DisplayDimmer
             _contrastSection.Children.Add(CreateSliderHeader(out _contrastLabel, out _contrastValueText, delegate { _contrastSlider.Value = 50; }));
             _contrastSlider = new Slider
             {
-                Style = (Style)Resources["BlueSliderStyle"],
+                Style = (Style)Resources[winMode ? "WinSliderStyle" : "BlueSliderStyle"],
                 Minimum = 0,
                 Maximum = 100,
                 Value = 50,
@@ -529,7 +625,7 @@ namespace DisplayDimmer
 
             _filterMenuOverlay = new Border
             {
-                CornerRadius = new CornerRadius(9),
+                CornerRadius = new CornerRadius(winMode ? 6 : 9),
                 Background = new SolidColorBrush(_pal.WindowBg),
                 BorderBrush = new SolidColorBrush(_pal.ControlBorder),
                 BorderThickness = new Thickness(1),
@@ -792,7 +888,8 @@ namespace DisplayDimmer
                 !string.Equals(_settings.AccentColorHex, updated.AccentColorHex, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(_settings.Language, updated.Language, StringComparison.OrdinalIgnoreCase) ||
                 Math.Abs(_settings.FlyoutOpacity - updated.FlyoutOpacity) > 0.001 ||
-                _settings.ShowModeBadge != updated.ShowModeBadge;
+                _settings.ShowModeBadge != updated.ShowModeBadge ||
+                !string.Equals(_settings.FlyoutStyle, updated.FlyoutStyle, StringComparison.OrdinalIgnoreCase);
 
             _settings = updated;
             Strings.Current = _settings.Language == "en" ? AppLanguage.English : AppLanguage.Turkish;
@@ -998,9 +1095,10 @@ namespace DisplayDimmer
 
         private void ApplyLocalizedText()
         {
-            _titleText.Text = Strings.Get("AppTitle");
-            _refreshBtn.ToolTip = Strings.Get("RefreshTooltip");
-            _minimizeBtn.ToolTip = Strings.Get("MinimizeTooltip");
+            _titleText.Text = IsWindowsFlyout ? Strings.Get("WinFlyoutTitle") : Strings.Get("AppTitle");
+            if (_refreshBtn != null) _refreshBtn.ToolTip = Strings.Get("RefreshTooltip");
+            if (_minimizeBtn != null) _minimizeBtn.ToolTip = Strings.Get("MinimizeTooltip");
+            if (_winLinkBtn != null) _winLinkBtn.ToolTip = Strings.Get("WinLinkTooltip");
 
             _brightnessLabel.Text = Strings.Get("Brightness");
             _contrastLabel.Text = Strings.Get("Contrast");
@@ -1120,6 +1218,11 @@ namespace DisplayDimmer
 
         private void RebuildDisplayTiles()
         {
+            if (IsWindowsFlyout)
+            {
+                RebuildWinDisplayRows();
+                return;
+            }
             if (_displayTilesPanel == null) return;
             _displayTilesPanel.Children.Clear();
 
@@ -1149,6 +1252,233 @@ namespace DisplayDimmer
             }
 
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureInsideWorkArea));
+        }
+
+        private void UpdateWinLinkButtonState()
+        {
+            if (_winLinkBtn == null) return;
+            int enabledCount = 0;
+            foreach (DisplayOptionItem opt in _displayOptions)
+            {
+                if (!opt.IsAllDisplays && opt.Device != null) enabledCount++;
+            }
+            bool canLink = enabledCount > 1;
+            _winLinkBtn.IsEnabled = canLink;
+            _winLinkBtn.Opacity = canLink ? 1.0 : 0.35;
+
+            bool active = canLink && _winLinkedAll;
+            System.Windows.Shapes.Path icon = _winLinkBtn.Content as System.Windows.Shapes.Path;
+            if (icon != null)
+            {
+                icon.Stroke = new SolidColorBrush(active ? _pal.Accent : _pal.TextMuted);
+            }
+            _winLinkBtn.Background = active
+                ? new SolidColorBrush(Color.FromArgb(35, _pal.Accent.R, _pal.Accent.G, _pal.Accent.B))
+                : Brushes.Transparent;
+        }
+
+        private void RebuildWinDisplayRows()
+        {
+            if (_winDisplayRowsPanel == null) return;
+            _winDisplayRowsPanel.Children.Clear();
+            _winDisplayRows.Clear();
+
+            List<DisplayDevice> devices = new List<DisplayDevice>();
+            foreach (DisplayOptionItem opt in _displayOptions)
+            {
+                if (!opt.IsAllDisplays && opt.Device != null)
+                {
+                    devices.Add(opt.Device);
+                }
+            }
+
+            UpdateWinLinkButtonState();
+
+            if (devices.Count == 0)
+            {
+                _winDisplayRowsPanel.Children.Add(new TextBlock
+                {
+                    Text = Strings.Get("NoDisplays"),
+                    Foreground = new SolidColorBrush(_pal.TextMuted),
+                    FontSize = 12.5,
+                    Margin = new Thickness(0, 4, 0, 8)
+                });
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureInsideWorkArea));
+                return;
+            }
+
+            for (int i = 0; i < devices.Count; i++)
+            {
+                DisplayDevice dev = devices[i];
+                bool isLast = (i == devices.Count - 1);
+                bool isSelected = _selectedDisplayOption != null && ReferenceEquals(_selectedDisplayOption.Device, dev);
+
+                StackPanel rowPanel = new StackPanel
+                {
+                    Margin = new Thickness(0, 0, 0, isLast ? 8 : 14)
+                };
+
+                // Top sub-row: monitor icon + monitor name
+                StackPanel headerRow = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Margin = new Thickness(0, 0, 0, 5),
+                    Cursor = Cursors.Hand,
+                    Background = Brushes.Transparent
+                };
+
+                System.Windows.Shapes.Path monIcon = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M2,3 L14,3 L14,11 L2,11 Z M6,11 L6,13.5 M10,11 L10,13.5 M4.5,13.5 L11.5,13.5"),
+                    Stroke = new SolidColorBrush(isSelected && devices.Count > 1 && !_winLinkedAll ? _pal.Accent : _pal.TextPrimary),
+                    StrokeThickness = 1.35,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    Width = 15,
+                    Height = 15,
+                    Stretch = Stretch.Uniform,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
+                string displayName = !string.IsNullOrEmpty(dev.CustomName)
+                    ? dev.CustomName
+                    : (!string.IsNullOrEmpty(dev.FriendlyName)
+                        ? dev.FriendlyName
+                        : string.Format("{0} {1}", Strings.Get("DisplayPrefix"), dev.DisplayNumber));
+
+                TextBlock nameText = new TextBlock
+                {
+                    Text = displayName,
+                    Foreground = new SolidColorBrush(_pal.TextPrimary),
+                    FontSize = 13,
+                    FontWeight = isSelected && devices.Count > 1 && !_winLinkedAll ? FontWeights.SemiBold : FontWeights.Normal,
+                    Margin = new Thickness(9, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+
+                headerRow.Children.Add(monIcon);
+                headerRow.Children.Add(nameText);
+                DisplayDevice capturedDev = dev;
+                headerRow.MouseLeftButtonUp += delegate
+                {
+                    foreach (DisplayOptionItem opt in _displayOptions)
+                    {
+                        if (!opt.IsAllDisplays && ReferenceEquals(opt.Device, capturedDev))
+                        {
+                            SelectDisplayOption(opt);
+                            break;
+                        }
+                    }
+                };
+                rowPanel.Children.Add(headerRow);
+
+                // Bottom sub-row: thin slider track with pill thumb + large value number on the right
+                Grid sliderRow = new Grid();
+                sliderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                sliderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                Slider slider = new Slider
+                {
+                    Style = (Style)Resources["WinSliderStyle"],
+                    Minimum = 0,
+                    Maximum = 100,
+                    Value = dev.Brightness,
+                    SmallChange = 1,
+                    LargeChange = 10,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                AttachSliderMouseHelpers(slider, 5, 50);
+
+                TextBlock valText = new TextBlock
+                {
+                    Text = dev.Brightness.ToString(),
+                    Foreground = new SolidColorBrush(_pal.TextWhite),
+                    FontSize = 21,
+                    FontWeight = FontWeights.Normal,
+                    MinWidth = 38,
+                    TextAlignment = TextAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(12, 0, 0, 0)
+                };
+
+                slider.ValueChanged += delegate(object sender, RoutedPropertyChangedEventArgs<double> e)
+                {
+                    if (_isUpdatingUi) return;
+                    int newVal = (int)Math.Round(e.NewValue);
+                    valText.Text = newVal.ToString();
+                    OnWinDisplaySliderChanged(capturedDev, newVal);
+                };
+
+                Grid.SetColumn(slider, 0);
+                Grid.SetColumn(valText, 1);
+                sliderRow.Children.Add(slider);
+                sliderRow.Children.Add(valText);
+                rowPanel.Children.Add(sliderRow);
+
+                _winDisplayRows.Add(new WinDisplayRow
+                {
+                    Device = dev,
+                    Slider = slider,
+                    ValueText = valText,
+                    NameText = nameText
+                });
+                _winDisplayRowsPanel.Children.Add(rowPanel);
+            }
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureInsideWorkArea));
+        }
+
+        private void OnWinDisplaySliderChanged(DisplayDevice sourceDevice, int newVal)
+        {
+            if (sourceDevice == null) return;
+
+            if (_winLinkedAll && _winDisplayRows.Count > 1)
+            {
+                int delta = newVal - sourceDevice.Brightness;
+                _displayManager.SetBrightness(sourceDevice, newVal);
+                _isUpdatingUi = true;
+                try
+                {
+                    foreach (WinDisplayRow row in _winDisplayRows)
+                    {
+                        if (row.Device != null && !ReferenceEquals(row.Device, sourceDevice))
+                        {
+                            int target = _settings.KeepBrightnessDifferencesInGroup
+                                ? Math.Max(0, Math.Min(100, row.Device.Brightness + delta))
+                                : newVal;
+                            _displayManager.SetBrightness(row.Device, target);
+                            row.Slider.Value = target;
+                            row.ValueText.Text = target.ToString();
+                        }
+                    }
+                    if (_brightnessSlider != null) _brightnessSlider.Value = newVal;
+                }
+                finally
+                {
+                    _isUpdatingUi = false;
+                }
+            }
+            else
+            {
+                _displayManager.SetBrightness(sourceDevice, newVal);
+                if (_selectedDisplayOption != null && ReferenceEquals(_selectedDisplayOption.Device, sourceDevice) && _brightnessSlider != null)
+                {
+                    _isUpdatingUi = true;
+                    try { _brightnessSlider.Value = newVal; }
+                    finally { _isUpdatingUi = false; }
+                }
+            }
+
+            UpdateDynamicBrightnessIcons(newVal);
+            PresetItem activeMode = GetActivePreset();
+            if (activeMode != null)
+            {
+                activeMode.Brightness = newVal;
+                activeMode.ApplyBrightness = true;
+            }
+            ScheduleSettingsSave();
         }
 
         private Border CreateDisplayTile(DisplayOptionItem opt, bool isSelected)
@@ -1287,6 +1617,10 @@ namespace DisplayDimmer
             _contrastSlider.IsEnabled = enabled;
             _tempSlider.IsEnabled = enabled;
             if (_resetModeBtn != null) _resetModeBtn.IsEnabled = enabled;
+            foreach (WinDisplayRow row in _winDisplayRows)
+            {
+                if (row.Slider != null) row.Slider.IsEnabled = enabled;
+            }
         }
 
         private void SyncSlidersFromSelection()
@@ -1321,6 +1655,15 @@ namespace DisplayDimmer
                     _brightnessSlider.Value = sel.Device.Brightness;
                     _contrastSlider.Value = sel.Device.Contrast;
                     _tempSlider.Value = sel.Device.Temperature;
+                }
+
+                foreach (WinDisplayRow row in _winDisplayRows)
+                {
+                    if (row.Device != null)
+                    {
+                        row.Slider.Value = row.Device.Brightness;
+                        row.ValueText.Text = row.Device.Brightness.ToString();
+                    }
                 }
             }
             finally
@@ -2053,10 +2396,15 @@ namespace DisplayDimmer
 
         private void ApplyFlyoutSectionVisibility()
         {
+            bool winMode = IsWindowsFlyout;
+            if (_winDisplayRowsPanel != null)
+                _winDisplayRowsPanel.Visibility = (winMode && (_settings.ShowDisplaysInMainWindow || _settings.ShowBrightnessInMainWindow))
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
             if (_displayTilesPanel != null)
-                _displayTilesPanel.Visibility = _settings.ShowDisplaysInMainWindow ? Visibility.Visible : Visibility.Collapsed;
+                _displayTilesPanel.Visibility = (!winMode && _settings.ShowDisplaysInMainWindow) ? Visibility.Visible : Visibility.Collapsed;
             if (_brightnessSection != null)
-                _brightnessSection.Visibility = _settings.ShowBrightnessInMainWindow ? Visibility.Visible : Visibility.Collapsed;
+                _brightnessSection.Visibility = (!winMode && _settings.ShowBrightnessInMainWindow) ? Visibility.Visible : Visibility.Collapsed;
             if (_contrastSection != null)
                 _contrastSection.Visibility = _settings.ShowContrastInMainWindow ? Visibility.Visible : Visibility.Collapsed;
             if (_tempSection != null)
@@ -2110,7 +2458,7 @@ namespace DisplayDimmer
                         int curBright = _brightnessSlider != null ? (int)Math.Round(_brightnessSlider.Value) : 80;
                         UpdateDynamicBrightnessIcons(curBright);
                     }
-                    if (TarusPalette.NormalizeThemeId(_settings.ThemeMode) == "system")
+                    if (TarusPalette.NormalizeThemeId(_settings.ThemeMode) == "system" || IsWindowsFlyout)
                     {
                         RebuildUiWithTheme();
                         RefreshDisplays(false);

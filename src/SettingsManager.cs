@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -271,6 +271,7 @@ namespace DisplayDimmer
         public double FlyoutOpacity { get; set; } // 0.85..1.0
         public string AccentColorHex { get; set; } // "#2F6FEB"
         public bool ShowModeBadge { get; set; }
+        public string FlyoutStyle { get; set; } // "tarus" (default) or "windows"
 
         // App behavior
         public bool StartWithWindows { get; set; }
@@ -322,6 +323,7 @@ namespace DisplayDimmer
             FlyoutOpacity = 0.96;
             AccentColorHex = ""; // Empty = use active theme's native accent color
             ShowModeBadge = true;
+            FlyoutStyle = "tarus";
 
             StartWithWindows = false;
             StartInTray = true;
@@ -390,6 +392,7 @@ namespace DisplayDimmer
             if (FlyoutOpacity < 0.75 || FlyoutOpacity > 1.0) FlyoutOpacity = 0.96;
             if (AccentColorHex == null) AccentColorHex = "";
             if (string.IsNullOrEmpty(ThemeMode)) ThemeMode = "system";
+            if (FlyoutStyle != "windows") FlyoutStyle = "tarus";
         }
 
         public void ResetPresetsToDefaults()
@@ -620,10 +623,31 @@ namespace DisplayDimmer
         private const string AppRunValueName = "Parla";
         private const string LegacyAppRunValueName = "Monitarus";
 
+        // Portable mode: if "portable.flag" exists next to Parla.exe, all data lives in a "data" folder next to the exe.
+        public static bool IsPortable
+        {
+            get
+            {
+                try
+                {
+                    string exeDir = AppDomain.CurrentDomain.BaseDirectory;
+                    return !string.IsNullOrEmpty(exeDir) && File.Exists(Path.Combine(exeDir, "portable.flag"));
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
+
         public static string SettingsDirectory
         {
             get
             {
+                if (IsPortable)
+                {
+                    return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
+                }
                 string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
                 return Path.Combine(appData, "Parla");
             }
@@ -660,7 +684,7 @@ namespace DisplayDimmer
             try
             {
                 string readPath = ConfigJsonPath;
-                if (!File.Exists(readPath) && File.Exists(LegacyConfigJsonPath))
+                if (!IsPortable && !File.Exists(readPath) && File.Exists(LegacyConfigJsonPath))
                 {
                     readPath = LegacyConfigJsonPath;
                     migratedFromLegacy = true;
