@@ -31,6 +31,12 @@ namespace DisplayDimmer
                 return;
             }
 
+            if (args != null && args.Length >= 2 && args[0] == "--screenshots")
+            {
+                ExportScreenshots(args[1]);
+                return;
+            }
+
             // Local CLI Automation Commands (from General -> Advanced -> Local automation)
             if (args != null && args.Length >= 2 && TryRunCliAutomation(args))
             {
@@ -194,6 +200,69 @@ namespace DisplayDimmer
 
             Console.WriteLine(string.Format("Self-test OK (All 8 Settings tabs + 9 Tarus themes + OSD verified) | Flyout={0:F0}x{1:F0} | Settings=760x570", win.DesiredSize.Width, win.DesiredSize.Height));
             win.ForceShutdownCleanup();
+        }
+
+        private static void SaveWindowContentPng(Window win, double width, double height, string outPath)
+        {
+            FrameworkElement el = win.Content as FrameworkElement;
+            if (el == null) return;
+            win.ShowInTaskbar = false;
+            win.Left = -20000;
+            win.Top = -20000;
+            win.Show();
+            el.Measure(new Size(width, height > 0 ? height : 1200));
+            double h = height > 0 ? height : Math.Ceiling(el.DesiredSize.Height);
+            el.Arrange(new Rect(0, 0, width, h));
+            el.UpdateLayout();
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                Math.Max(1, (int)Math.Ceiling(width)),
+                Math.Max(1, (int)h),
+                96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            rtb.Render(el);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(outPath));
+            using (var fs = System.IO.File.Create(outPath)) { enc.Save(fs); }
+        }
+
+        private static void ExportScreenshots(string outDir)
+        {
+            Application app = new Application();
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            AppSettings sTarus = SettingsManager.Load();
+            sTarus.Language = "tr";
+            sTarus.FlyoutStyle = "tarus";
+            if (string.IsNullOrEmpty(sTarus.ThemeMode) || sTarus.ThemeMode == "system") sTarus.ThemeMode = "karanlik";
+            MainWindow winTarus = new MainWindow(sTarus, 0, true);
+            SaveWindowContentPng(winTarus, 388, 0, System.IO.Path.Combine(outDir, "parla-flyout.png"));
+            winTarus.ForceShutdownCleanup();
+
+            AppSettings sWin = SettingsManager.Load();
+            sWin.Language = "tr";
+            sWin.FlyoutStyle = "windows";
+            MainWindow winWin = new MainWindow(sWin, 0, true);
+            SaveWindowContentPng(winWin, 388, 0, System.IO.Path.Combine(outDir, "parla-windows.png"));
+            winWin.ForceShutdownCleanup();
+
+            using (DisplayManager dm = new DisplayManager(sTarus))
+            {
+                dm.RefreshDisplays();
+                SettingsWindow sw = new SettingsWindow(dm, sTarus, null, null, null, null, null);
+                sw.ShowInTaskbar = false;
+                sw.Left = -20000;
+                sw.Top = -20000;
+                sw.Show();
+                DateTime waitUntil = DateTime.UtcNow.AddMilliseconds(450);
+                while (DateTime.UtcNow < waitUntil)
+                {
+                    app.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { }));
+                    Thread.Sleep(25);
+                }
+                SaveWindowContentPng(sw, 760, 570, System.IO.Path.Combine(outDir, "parla-settings.png"));
+                sw.Close();
+            }
+            Console.WriteLine("Screenshots exported to " + outDir);
         }
     }
 }
