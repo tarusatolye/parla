@@ -788,54 +788,84 @@ namespace DisplayDimmer
             if (dev == null || hPhys == IntPtr.Zero) return;
             try
             {
-                uint pvct, curInput, maxInput;
-                if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(hPhys, NativeMethods.VCP_INPUT_SOURCE, out pvct, out curInput, out maxInput))
+                DisplayProfileConfig profile = _settings != null ? _settings.GetOrCreateDisplayProfile(dev.DeviceName) : null;
+                uint pvct = 0, curInput = 0, maxInput = 0;
+                bool vcpOk = false;
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    if (attempt > 0) Thread.Sleep(25);
+                    if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(hPhys, NativeMethods.VCP_INPUT_SOURCE, out pvct, out curInput, out maxInput))
+                    {
+                        vcpOk = true;
+                        break;
+                    }
+                }
+
+                if (vcpOk)
                 {
                     dev.SupportsInputSwitching = true;
                     uint cleanCur = curInput & 0xFF;
                     dev.CurrentInputCode = cleanCur;
 
                     uint prevCode = previous != null ? previous.PreviousInputCode : 0;
-                    if (prevCode == 0 && _settings != null)
+                    if (prevCode == 0 && profile != null)
                     {
-                        DisplayProfileConfig p = _settings.GetOrCreateDisplayProfile(dev.DeviceName);
-                        if (p != null)
+                        prevCode = profile.PreviousInputCode;
+                        if (prevCode == 0 && profile.LastInputCode != 0 && profile.LastInputCode != cleanCur)
                         {
-                            prevCode = p.PreviousInputCode;
-                            if (prevCode == 0 && p.LastInputCode != 0 && p.LastInputCode != cleanCur)
-                            {
-                                prevCode = p.LastInputCode;
-                            }
-                            p.LastInputCode = cleanCur;
+                            prevCode = profile.LastInputCode;
                         }
+                        profile.LastInputCode = cleanCur;
                     }
                     dev.PreviousInputCode = prevCode != cleanCur ? prevCode : 0;
+                }
+                else if (previous != null && previous.SupportsInputSwitching)
+                {
+                    dev.SupportsInputSwitching = true;
+                    dev.CurrentInputCode = previous.CurrentInputCode;
+                    dev.PreviousInputCode = previous.PreviousInputCode;
+                }
+                else if (profile != null && profile.LastInputCode != 0)
+                {
+                    dev.SupportsInputSwitching = true;
+                    dev.CurrentInputCode = profile.LastInputCode;
+                    dev.PreviousInputCode = profile.PreviousInputCode;
                 }
 
                 List<uint> parsed = new List<uint>();
                 uint capLen = 0;
-                if (NativeMethods.GetCapabilitiesStringLength(hPhys, out capLen) && capLen > 0 && capLen < 16384)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
-                    System.Text.StringBuilder sb = new System.Text.StringBuilder((int)capLen + 4);
-                    if (NativeMethods.CapabilitiesRequestAndCapabilitiesReply(hPhys, sb, capLen))
+                    if (attempt > 0) Thread.Sleep(25);
+                    if (NativeMethods.GetCapabilitiesStringLength(hPhys, out capLen) && capLen > 0 && capLen < 16384)
                     {
-                        parsed = ParseVcp60Inputs(sb.ToString());
+                        System.Text.StringBuilder sb = new System.Text.StringBuilder((int)capLen + 4);
+                        if (NativeMethods.CapabilitiesRequestAndCapabilitiesReply(hPhys, sb, capLen))
+                        {
+                            parsed = ParseVcp60Inputs(sb.ToString(), dev.CurrentInputCode);
+                            break;
+                        }
                     }
                 }
 
                 if (parsed.Count > 0)
                 {
                     dev.SupportsInputSwitching = true;
-                    if (dev.CurrentInputCode != 0 && !parsed.Contains(dev.CurrentInputCode))
+                    if (dev.CurrentInputCode != 0 && !parsed.Contains(dev.CurrentInputCode) && IsStandardVideoInputCode(dev.CurrentInputCode))
                     {
                         parsed.Insert(0, dev.CurrentInputCode);
                     }
                     dev.SupportedInputCodes = parsed;
                 }
+                else if (previous != null && previous.SupportedInputCodes != null && previous.SupportedInputCodes.Count > 0)
+                {
+                    dev.SupportsInputSwitching = true;
+                    dev.SupportedInputCodes = new List<uint>(previous.SupportedInputCodes);
+                }
                 else if (dev.SupportsInputSwitching)
                 {
                     List<uint> fallback = new List<uint>(DefaultCommonInputCodes);
-                    if (dev.CurrentInputCode != 0 && !fallback.Contains(dev.CurrentInputCode))
+                    if (dev.CurrentInputCode != 0 && !fallback.Contains(dev.CurrentInputCode) && IsStandardVideoInputCode(dev.CurrentInputCode))
                     {
                         fallback.Insert(0, dev.CurrentInputCode);
                     }
@@ -1006,7 +1036,28 @@ namespace DisplayDimmer
             return target;
         }
 
-        private static List<uint> ParseVcp60Inputs(string cap)
+        public static bool IsStandardVideoInputCode(uint code)
+        {
+            switch (code & 0xFF)
+            {
+                case 0x01:
+                case 0x02:
+                case 0x03:
+                case 0x04:
+                case 0x0F:
+                case 0x10:
+                case 0x11:
+                case 0x12:
+                case 0x13:
+                case 0x14:
+                case 0x1B:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static List<uint> ParseVcp60Inputs(string cap, uint activeCode)
         {
             List<uint> result = new List<uint>();
             if (string.IsNullOrEmpty(cap)) return result;
@@ -1021,7 +1072,7 @@ namespace DisplayDimmer
                 if (uint.TryParse(tok.Trim(), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out val))
                 {
                     val &= 0xFF;
-                    if (val != 0 && !result.Contains(val))
+                    if (val != 0 && (IsStandardVideoInputCode(val) || val == (activeCode & 0xFF)) && !result.Contains(val))
                     {
                         result.Add(val);
                     }

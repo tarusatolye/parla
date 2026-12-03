@@ -886,7 +886,9 @@ namespace DisplayDimmer
                         Margin = new Thickness(0, 2, 0, 8)
                     });
 
-                    List<uint> inputCodes = _displayManager.GetAvailableInputCodes(capturedDev);
+                    List<uint> inputCodes = (capturedDev.SupportedInputCodes != null && capturedDev.SupportedInputCodes.Count > 0)
+                        ? capturedDev.SupportedInputCodes
+                        : _displayManager.GetAvailableInputCodes(capturedDev);
                     foreach (uint rawCode in inputCodes)
                     {
                         uint code = rawCode;
@@ -894,9 +896,25 @@ namespace DisplayDimmer
                         bool isCurrent = capturedDev.CurrentInputCode == code;
 
                         Grid inRow = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-                        inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(126) });
+                        inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+                        inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(122) });
                         inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
                         inRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                        CheckBox visCb = new CheckBox
+                        {
+                            Style = (Style)Resources["ModernCheckBox"],
+                            IsChecked = alias.Enabled,
+                            VerticalAlignment = VerticalAlignment.Center
+                        };
+                        visCb.Click += delegate
+                        {
+                            alias.Enabled = visCb.IsChecked == true;
+                            CommitNow(true);
+                        };
+                        Grid.SetColumn(visCb, 0);
+                        inRow.Children.Add(visCb);
 
                         Button switchBtn = new Button
                         {
@@ -911,7 +929,7 @@ namespace DisplayDimmer
                             CommitNow(true);
                             RenderActiveTab();
                         };
-                        Grid.SetColumn(switchBtn, 0);
+                        Grid.SetColumn(switchBtn, 2);
                         inRow.Children.Add(switchBtn);
 
                         TextBox aliasBox = new TextBox
@@ -926,7 +944,7 @@ namespace DisplayDimmer
                             alias.CustomName = (aliasBox.Text ?? "").Trim();
                             CommitDebounced(true);
                         };
-                        Grid.SetColumn(aliasBox, 2);
+                        Grid.SetColumn(aliasBox, 4);
                         inRow.Children.Add(aliasBox);
 
                         sp.Children.Add(inRow);

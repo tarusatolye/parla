@@ -350,13 +350,7 @@ namespace DisplayDimmer
 
                 StackPanel windowBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-                _winLinkBtn = CreateVectorHeaderButton("M 9.5,6.5 L 11,5 A 3,3 0 0 1 15.2,9.2 L 13,11.4 A 3,3 0 0 1 9,11.5 M 6.5,9.5 L 5,11 A 3,3 0 0 0 9.2,15.2 L 11.4,13 A 3,3 0 0 0 11.5,9");
-                _winLinkBtn.ToolTip = Strings.Get("WinLinkTooltip");
-                _winLinkBtn.Click += delegate
-                {
-                    _winLinkedAll = !_winLinkedAll;
-                    UpdateWinLinkButtonState();
-                };
+                _winLinkBtn = null;
 
                 _filterBtn = CreateVectorHeaderButton("M 2.5,3.5 L 13.5,3.5 L 9.5,8.2 L 9.5,12.5 L 6.5,11.2 L 6.5,8.2 Z");
                 _filterBtn.Margin = new Thickness(4, 0, 0, 0);
@@ -381,7 +375,6 @@ namespace DisplayDimmer
                 _settingsBtn.ToolTip = Strings.Get("Settings");
                 _settingsBtn.Click += delegate { OpenSettingsWindow(); };
 
-                windowBtns.Children.Add(_winLinkBtn);
                 windowBtns.Children.Add(_filterBtn);
                 windowBtns.Children.Add(_refreshBtn);
                 windowBtns.Children.Add(_settingsBtn);
@@ -927,11 +920,21 @@ namespace DisplayDimmer
             if (visualChanged)
             {
                 RebuildUiWithTheme();
-                RefreshDisplays(false);
+                if (refreshDisplays)
+                {
+                    RefreshDisplays(false);
+                }
+                else
+                {
+                    SyncDisplayOptionsFromSnapshot(_displayManager.GetDisplaysSnapshot());
+                    SyncSlidersFromSelection();
+                }
             }
             else
             {
                 RebuildPresetChips();
+                RebuildInputChips();
+                if (IsWindowsFlyout) RebuildWinDisplayRows();
                 if (refreshDisplays)
                 {
                     RefreshDisplays(false);
@@ -1160,16 +1163,24 @@ namespace DisplayDimmer
             RefreshDisplays(false);
             _displayManager.ReapplySavedLevels(true);
             SyncSlidersFromSelection();
-            if (showToast) ShowToast(Strings.Get("StatusUpdated"));
         }
 
         private void RefreshDisplays(bool showToast)
         {
             List<DisplayDevice> devices = _displayManager.RefreshDisplays();
+            SyncDisplayOptionsFromSnapshot(devices);
+            if (showToast) ShowToast(Strings.Get("StatusUpdated"));
+        }
+
+        private void SyncDisplayOptionsFromSnapshot(List<DisplayDevice> devices)
+        {
             List<DisplayDevice> enabled = new List<DisplayDevice>();
-            foreach (DisplayDevice d in devices)
+            if (devices != null)
             {
-                if (d.IsEnabled) enabled.Add(d);
+                foreach (DisplayDevice d in devices)
+                {
+                    if (d.IsEnabled) enabled.Add(d);
+                }
             }
 
             _isUpdatingUi = true;
@@ -1240,7 +1251,6 @@ namespace DisplayDimmer
             }
 
             SyncSlidersFromSelection();
-            if (showToast) ShowToast(Strings.Get("StatusUpdated"));
         }
 
         private void RebuildDisplayTiles()
