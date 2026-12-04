@@ -131,6 +131,23 @@ struct RootView: View {
                 Spacer()
                 Button { manager.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).help(L10n.t("refresh"))
+                Menu {
+                    Picker(L10n.t("language"), selection: $lang) {
+                        Text("Türkçe").tag(Lang.tr); Text("English").tag(Lang.en)
+                    }
+                    Toggle(L10n.t("launchAtLogin"), isOn: $launchAtLogin)
+                    Divider()
+                    Button(L10n.t("quit")) { NSApp.terminate(nil) }
+                } label: { Image(systemName: "gearshape") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help(L10n.t("settings"))
+                    .onChange(of: lang) { v in
+                        L10n.current = v; manager.settings.language = v; manager.save()
+                        manager.objectWillChange.send()
+                    }
+                    .onChange(of: launchAtLogin) { on in
+                        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch {}
+                    }
             }
 
             if manager.displays.isEmpty {
@@ -153,23 +170,6 @@ struct RootView: View {
                         .controlSize(.small).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-            }
-
-            Divider()
-            HStack {
-                Picker("", selection: $lang) { Text("TR").tag(Lang.tr); Text("EN").tag(Lang.en) }
-                    .pickerStyle(.segmented).frame(width: 80).labelsHidden()
-                    .onChange(of: lang) { v in
-                        L10n.current = v; manager.settings.language = v; manager.save()
-                        manager.objectWillChange.send()
-                    }
-                Toggle(L10n.t("launchAtLogin"), isOn: $launchAtLogin)
-                    .toggleStyle(.checkbox).font(.caption).lineLimit(1)
-                    .onChange(of: launchAtLogin) { on in
-                        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch {}
-                    }
-                Spacer()
-                Button(L10n.t("quit")) { NSApp.terminate(nil) }.controlSize(.small)
             }
         }
         .padding(14)

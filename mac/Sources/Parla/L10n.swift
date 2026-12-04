@@ -11,7 +11,7 @@ enum L10n {
         "ddc": "DDC/CI", "software": "Yazılım", "builtin": "Dahili", "noDisplays": "Ekran bulunamadı",
         "refresh": "Ekranları yenile", "quit": "Çık", "language": "Dil", "reset": "Sıfırla",
         "movie": "Film", "daylight": "Gün ışığı", "work": "Çalışma", "night": "Gece",
-        "schedules": "Zamanlamalar", "launchAtLogin": "Girişte başlat", "about": "Parla hakkında",
+        "schedules": "Zamanlamalar", "settings": "Ayarlar", "launchAtLogin": "Girişte başlat", "about": "Parla hakkında",
         "noDdc": "Bu ekran DDC/CI desteklemiyor; yazılımsal karartma kullanılıyor.",
     ]
     private static let en: [String: String] = [
@@ -20,7 +20,7 @@ enum L10n {
         "ddc": "DDC/CI", "software": "Software", "builtin": "Built-in", "noDisplays": "No displays found",
         "refresh": "Refresh displays", "quit": "Quit", "language": "Language", "reset": "Reset",
         "movie": "Movie", "daylight": "Daylight", "work": "Work", "night": "Night",
-        "schedules": "Schedules", "launchAtLogin": "Launch at login", "about": "About Parla",
+        "schedules": "Schedules", "settings": "Settings", "launchAtLogin": "Launch at login", "about": "About Parla",
         "noDdc": "This display does not support DDC/CI; using software dimming.",
     ]
 
