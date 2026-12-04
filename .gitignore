@@ -8,3 +8,5 @@ obj/
 *.user
 *.suo
 .vs/
+dist-mac/
+mac/.build/

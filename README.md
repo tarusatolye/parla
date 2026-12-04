@@ -31,6 +31,16 @@
 - **Taşınabilir (`portable.flag`) Modu**: `Parla.exe` yanında `portable.flag` varsa tüm ayarlar `.exe` yanındaki `data` klasöründe saklanır.
 - **Çift Dil ve Tema**: 9 Tarus teması (Sistem dahil), özel vurgu rengi ve anında **Türkçe / English** dil desteği.
 
+## macOS
+
+macOS 13+ için yerel Swift menü çubuğu sürümü `mac/` klasöründedir (Apple Silicon'da DDC/CI, yazılımsal renk sıcaklığı, modlar, zamanlamalar, uygulama kuralları, CLI).
+
+```bash
+./build-mac.sh
+open dist-mac/Parla.app
+dist-mac/Parla.app/Contents/MacOS/Parla --probe
+```
+
 ## Derleme ve Doğrulama
 
 ```powershell

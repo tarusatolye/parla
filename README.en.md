@@ -31,6 +31,16 @@
 - **Portable Mode (`portable.flag`)**: When `portable.flag` exists next to `Parla.exe`, all settings are stored in a local `data` folder instead of `%APPDATA%`.
 - **Bilingual & Themed**: 9 Tarus themes (including Windows System), custom accent colors, and instant **Turkish / English** switching.
 
+## macOS
+
+A native Swift menu bar port for macOS 13+ lives in `mac/` (DDC/CI on Apple Silicon, software colour temperature, modes, schedules, app rules, CLI).
+
+```bash
+./build-mac.sh
+open dist-mac/Parla.app
+dist-mac/Parla.app/Contents/MacOS/Parla --probe
+```
+
 ## Build & Verify
 
 ```powershell
