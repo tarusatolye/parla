@@ -24,7 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             b.target = self
         }
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: RootView(manager: manager))
+        let host = NSHostingController(rootView: RootView(manager: manager))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
     }
 
     @objc func toggle(_ sender: Any?) {
