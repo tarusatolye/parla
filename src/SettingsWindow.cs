@@ -2307,6 +2307,12 @@ namespace DisplayDimmer
                 _draft.BrieflyShowOnLevelChange = v;
                 CommitNow(false);
             }));
+            int scrollStep = (_draft.TrayScrollStep >= 1 && _draft.TrayScrollStep <= 25) ? _draft.TrayScrollStep : 5;
+            appSp.Children.Add(BuildLabeledSliderRow(Strings.Get("TrayScrollStepLabel"), scrollStep, 1, 25, "%", delegate(int v)
+            {
+                _draft.TrayScrollStep = v;
+                CommitDebounced(false);
+            }));
             appCard.Child = appSp;
             root.Children.Add(appCard);
 

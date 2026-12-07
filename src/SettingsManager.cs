@@ -314,6 +314,7 @@ namespace DisplayDimmer
         public bool AutoHideFlyout { get; set; }
         public bool BrieflyShowOnLevelChange { get; set; }
         public bool MinimizeToTrayOnClose { get; set; }
+        public int TrayScrollStep { get; set; }
 
         // Brightness behavior
         public bool ReapplySavedBrightnessOnLaunch { get; set; }
@@ -367,6 +368,7 @@ namespace DisplayDimmer
             AutoHideFlyout = true;
             BrieflyShowOnLevelChange = false;
             MinimizeToTrayOnClose = true;
+            TrayScrollStep = 5;
 
             ReapplySavedBrightnessOnLaunch = true;
             RestoreHardwareBrightnessOnExit = false;
@@ -402,6 +404,7 @@ namespace DisplayDimmer
         public void EnsureDefaults()
         {
             NormalizeCollections();
+            if (TrayScrollStep < 1 || TrayScrollStep > 25) TrayScrollStep = 5;
             if (!FlyoutSectionFiltersV1Applied)
             {
                 ShowDisplaysInMainWindow = true;

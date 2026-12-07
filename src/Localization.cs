@@ -247,12 +247,13 @@ namespace DisplayDimmer
             { "AboutContactDesc", "Öneri, hata bildirimi veya destek için bizimle iletişime geçebilirsiniz." },
 
             // Tray & status
-            { "TrayOpen", "Parla'yı Göster" },
-            { "TraySettings", "Ayarlar" },
+            { "TrayOpen", "Parla'yı Aç" },
+            { "TraySettings", "Parla Ayarları" },
             { "TrayRefresh", "Ekranları Yenile" },
             { "TrayWindowsDisplay", "Windows Ekran Ayarları" },
             { "TrayReset", "Seviyeleri Sıfırla" },
-            { "TrayExit", "Çıkış" },
+            { "TrayExit", "Parla'dan Çık" },
+            { "TrayScrollStepLabel", "Tepsi İkonu Scroll Adımı" },
             { "ModesLabel", "Modlar" },
             { "FilterTooltip", "Görünür bölümleri filtrele" },
             { "FilterHeader", "Görünür bölümler" },
@@ -465,12 +466,13 @@ namespace DisplayDimmer
             { "AboutContactDesc", "Reach out for suggestions, bug reports, or support." },
 
             // Tray & status
-            { "TrayOpen", "Show Parla" },
-            { "TraySettings", "Settings" },
+            { "TrayOpen", "Open Parla" },
+            { "TraySettings", "Parla Settings" },
             { "TrayRefresh", "Refresh Displays" },
             { "TrayWindowsDisplay", "Windows Display Settings" },
             { "TrayReset", "Reset Levels" },
-            { "TrayExit", "Exit" },
+            { "TrayExit", "Exit Parla" },
+            { "TrayScrollStepLabel", "Tray Icon Scroll Step" },
             { "ModesLabel", "Modes" },
             { "FilterTooltip", "Filter visible sections" },
             { "FilterHeader", "Visible sections" },

@@ -2384,28 +2384,29 @@ namespace DisplayDimmer
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
             menu.ShowImageMargin = false;
             menu.Font = new System.Drawing.Font("Segoe UI", 9.5f);
-            menu.Padding = new Forms.Padding(2, 4, 2, 4);
+            menu.Padding = new Forms.Padding(4, 6, 4, 6);
+            menu.MinimumSize = new System.Drawing.Size(210, 0);
             _trayOpenItem = new Forms.ToolStripMenuItem();
-            _trayOpenItem.Padding = new Forms.Padding(6, 4, 10, 4);
+            _trayOpenItem.Padding = new Forms.Padding(8, 5, 12, 5);
             _trayOpenItem.Click += delegate { ToggleFlyoutVisibility(true); };
 
             _traySettingsItem = new Forms.ToolStripMenuItem();
-            _traySettingsItem.Padding = new Forms.Padding(6, 4, 10, 4);
+            _traySettingsItem.Padding = new Forms.Padding(8, 5, 12, 5);
             _traySettingsItem.Click += delegate { OpenSettingsWindow(); };
 
             _trayRefreshItem = new Forms.ToolStripMenuItem();
-            _trayRefreshItem.Padding = new Forms.Padding(6, 4, 10, 4);
+            _trayRefreshItem.Padding = new Forms.Padding(8, 5, 12, 5);
             _trayRefreshItem.Click += delegate { RefreshDisplaysAndReapply(true); };
 
             _trayWindowsDisplayItem = new Forms.ToolStripMenuItem();
-            _trayWindowsDisplayItem.Padding = new Forms.Padding(6, 4, 10, 4);
+            _trayWindowsDisplayItem.Padding = new Forms.Padding(8, 5, 12, 5);
             _trayWindowsDisplayItem.Click += delegate
             {
                 try { Process.Start(new ProcessStartInfo("ms-settings:display") { UseShellExecute = true }); } catch { }
             };
 
             _trayResetItem = new Forms.ToolStripMenuItem();
-            _trayResetItem.Padding = new Forms.Padding(6, 4, 10, 4);
+            _trayResetItem.Padding = new Forms.Padding(8, 5, 12, 5);
             _trayResetItem.Click += delegate
             {
                 _displayManager.ResetAllDisplays();
@@ -2414,16 +2415,16 @@ namespace DisplayDimmer
             };
 
             _trayExitItem = new Forms.ToolStripMenuItem();
-            _trayExitItem.Padding = new Forms.Padding(6, 4, 10, 4);
+            _trayExitItem.Padding = new Forms.Padding(8, 5, 12, 5);
             _trayExitItem.Click += delegate { ExitApplication(); };
 
             menu.Items.Add(_trayOpenItem);
             menu.Items.Add(_traySettingsItem);
-            menu.Items.Add(_trayRefreshItem);
-            menu.Items.Add(_trayWindowsDisplayItem);
-            menu.Items.Add(_trayResetItem);
-            menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(_trayExitItem);
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add(_trayWindowsDisplayItem);
+            menu.Items.Add(_trayRefreshItem);
+            menu.Items.Add(_trayResetItem);
 
             _trayIcon.ContextMenuStrip = menu;
             _trayIcon.MouseClick += delegate(object s, Forms.MouseEventArgs e)
@@ -2744,7 +2745,10 @@ namespace DisplayDimmer
                     }
                     else
                     {
-                        AdjustAllBrightnessByDelta(up ? 5 : -5);
+                        int step = (_settings != null && _settings.TrayScrollStep >= 1 && _settings.TrayScrollStep <= 25)
+                            ? _settings.TrayScrollStep
+                            : 5;
+                        AdjustAllBrightnessByDelta(up ? step : -step);
                     }
                 }));
                 return true;
