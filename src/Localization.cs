@@ -233,8 +233,8 @@ namespace DisplayDimmer
             // About tab
             { "AboutTagline", "Tarus ekran kontrol aracı · Harici ve dahili ekranlar için donanımsal (DDC/CI, WMI) ve yazılımsal parlaklık, kontrast, renk sıcaklığı ve otomasyon." },
             { "AboutVersion", "Sürüm" },
-            { "AboutPublisher", "Yayıncı: Tarus" },
-            { "AboutCopyright", "© 2026 Tarus" },
+            { "AboutPublisher", "Yayıncı: tarusatolye" },
+            { "AboutCopyright", "© 2026 tarusatolye" },
             { "AboutLicenseTitle", "Lisans" },
             { "AboutLicenseDesc", "Açık kaynaklı ve ücretsiz masaüstü aracı." },
             { "AboutEngineTitle", "Altyapı" },
@@ -452,8 +452,8 @@ namespace DisplayDimmer
             // About tab
             { "AboutTagline", "Tarus display utility · Hardware (DDC/CI, WMI) and software brightness, contrast, color temperature, and automation control." },
             { "AboutVersion", "Version" },
-            { "AboutPublisher", "Publisher: Tarus" },
-            { "AboutCopyright", "© 2026 Tarus" },
+            { "AboutPublisher", "Publisher: tarusatolye" },
+            { "AboutCopyright", "© 2026 tarusatolye" },
             { "AboutLicenseTitle", "License" },
             { "AboutLicenseDesc", "Free desktop utility by Tarus." },
             { "AboutEngineTitle", "Core Stack" },
