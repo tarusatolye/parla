@@ -102,7 +102,9 @@ namespace DisplayDimmer
     /// </summary>
     internal class GammaOverlayManager : IDisposable
     {
+        private readonly object _rampLock = new object();
         private readonly Dictionary<string, NativeMethods.RAMP> _originalRamps = new Dictionary<string, NativeMethods.RAMP>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, NativeMethods.RAMP> _appliedRamps = new Dictionary<string, NativeMethods.RAMP>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, DimmerOverlayWindow> _overlays = new Dictionary<string, DimmerOverlayWindow>(StringComparer.OrdinalIgnoreCase);
 
         public void CaptureOriginalRamp(string deviceName)
@@ -189,6 +191,16 @@ namespace DisplayDimmer
                         ramp = BuildGammaRamp(rMul, gMul, bMul, gammaBrightness, effectiveContrast);
                     }
                     gammaSucceeded = NativeMethods.SetDeviceGammaRamp(hdc, ref ramp);
+                    if (gammaSucceeded)
+                    {
+                        lock (_rampLock)
+                        {
+                            if (isNeutral)
+                                _appliedRamps.Remove(deviceName);
+                            else
+                                _appliedRamps[deviceName] = ramp;
+                        }
+                    }
                 }
                 finally
                 {
@@ -227,6 +239,11 @@ namespace DisplayDimmer
         {
             if (string.IsNullOrEmpty(deviceName)) return;
 
+            lock (_rampLock)
+            {
+                _appliedRamps.Remove(deviceName);
+            }
+
             IntPtr hdc = NativeMethods.CreateDC("DISPLAY", deviceName, null, IntPtr.Zero);
             if (hdc != IntPtr.Zero)
             {
@@ -244,6 +261,43 @@ namespace DisplayDimmer
             }
 
             UpdateOverlayOnUiThread(deviceName, bounds, 0.0, Colors.Black);
+        }
+
+        public void EnsureGammaRampsIntact()
+        {
+            List<KeyValuePair<string, NativeMethods.RAMP>> snapshot;
+            lock (_rampLock)
+            {
+                if (_appliedRamps.Count == 0) return;
+                snapshot = new List<KeyValuePair<string, NativeMethods.RAMP>>(_appliedRamps);
+            }
+
+            foreach (KeyValuePair<string, NativeMethods.RAMP> kv in snapshot)
+            {
+                IntPtr hdc = NativeMethods.CreateDC("DISPLAY", kv.Key, null, IntPtr.Zero);
+                if (hdc == IntPtr.Zero) continue;
+                try
+                {
+                    NativeMethods.RAMP current = CreateEmptyRamp();
+                    if (!NativeMethods.GetDeviceGammaRamp(hdc, ref current)) continue;
+
+                    NativeMethods.RAMP expected = kv.Value;
+                    bool drifted =
+                        Math.Abs(current.Red[128] - expected.Red[128]) > 512 ||
+                        Math.Abs(current.Green[128] - expected.Green[128]) > 512 ||
+                        Math.Abs(current.Blue[128] - expected.Blue[128]) > 512 ||
+                        Math.Abs(current.Red[255] - expected.Red[255]) > 512 ||
+                        Math.Abs(current.Blue[255] - expected.Blue[255]) > 512;
+                    if (drifted)
+                    {
+                        NativeMethods.SetDeviceGammaRamp(hdc, ref expected);
+                    }
+                }
+                finally
+                {
+                    NativeMethods.DeleteDC(hdc);
+                }
+            }
         }
 
         private void UpdateOverlayOnUiThread(string deviceName, NativeMethods.RECT bounds, double alpha, Color tint)

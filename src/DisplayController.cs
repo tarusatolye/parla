@@ -559,6 +559,11 @@ namespace DisplayDimmer
             ReapplySavedLevels(false);
         }
 
+        public void EnsureVisualAdjustmentsIntact()
+        {
+            _gammaManager.EnsureGammaRampsIntact();
+        }
+
         public void ReapplySavedLevels(bool forceOnTopologyChange)
         {
             if (_settings == null) return;

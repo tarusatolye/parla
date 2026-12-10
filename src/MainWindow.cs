@@ -240,6 +240,8 @@ namespace DisplayDimmer
             };
             SystemEvents.DisplaySettingsChanged += OnSystemDisplaySettingsChanged;
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+            SystemEvents.PowerModeChanged += OnSystemPowerModeChanged;
+            SystemEvents.SessionSwitch += OnSystemSessionSwitch;
 
             if (startMinimized)
             {
@@ -1908,6 +1910,7 @@ namespace DisplayDimmer
             _syncTickCounter++;
             if (!IsVisible && (_syncTickCounter % 4) != 0) return;
 
+            _displayManager.EnsureVisualAdjustmentsIntact();
             bool changed = _displayManager.SyncExternalBrightnessChanges();
             if (changed)
             {
@@ -2915,12 +2918,38 @@ namespace DisplayDimmer
             try { Close(); } catch { }
         }
 
+        private void OnSystemPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Resume)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_mouseHook != null) _mouseHook.RestartHook();
+                    RefreshDisplaysAndReapply(false);
+                }));
+            }
+        }
+
+        private void OnSystemSessionSwitch(object sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionUnlock)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_mouseHook != null) _mouseHook.RestartHook();
+                    _displayManager.ReapplySavedLevels(true);
+                }));
+            }
+        }
+
         private void CleanupResources()
         {
             if (_cleanedUp) return;
             _cleanedUp = true;
             SystemEvents.DisplaySettingsChanged -= OnSystemDisplaySettingsChanged;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged;
+            SystemEvents.SessionSwitch -= OnSystemSessionSwitch;
             UnregisterAppHotkeys();
             if (_mouseHook != null) _mouseHook.Dispose();
             SettingsManager.Save(_settings);
