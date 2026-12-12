@@ -756,7 +756,14 @@ namespace DisplayDimmer
                 settings.EnsureDefaults();
             }
 
-            settings.StartWithWindows = IsStartupEnabled();
+            if (settings.StartWithWindows)
+            {
+                SetStartupEnabled(true, settings.StartInTray);
+            }
+            else
+            {
+                settings.StartWithWindows = IsStartupEnabled();
+            }
             Strings.Current = settings.Language == "en" ? AppLanguage.English : AppLanguage.Turkish;
             if (migratedFromLegacy)
             {
@@ -805,7 +812,7 @@ namespace DisplayDimmer
         {
             try
             {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunRegistryPath, true))
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RunRegistryPath))
                 {
                     if (key == null) return false;
                     if (key.GetValue(LegacyAppRunValueName) != null)
@@ -814,9 +821,12 @@ namespace DisplayDimmer
                     }
                     if (enable)
                     {
-                        string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                        string exePath = null;
+                        try { exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName; } catch { }
+                        if (string.IsNullOrEmpty(exePath)) exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
                         string arg = startInTray ? " --minimized" : "";
                         key.SetValue(AppRunValueName, "\"" + exePath + "\"" + arg);
+                        EnsureStartupApproved(AppRunValueName);
                     }
                     else
                     {
@@ -832,6 +842,23 @@ namespace DisplayDimmer
             {
                 return false;
             }
+        }
+
+        private static void EnsureStartupApproved(string valueName)
+        {
+            try
+            {
+                using (RegistryKey approved = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", true))
+                {
+                    if (approved == null) return;
+                    byte[] existing = approved.GetValue(valueName) as byte[];
+                    if (existing != null && existing.Length > 0 && existing[0] != 0x02)
+                    {
+                        approved.SetValue(valueName, new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+                    }
+                }
+            }
+            catch { }
         }
     }
 }
