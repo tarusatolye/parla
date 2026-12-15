@@ -77,7 +77,9 @@
     ],
     "macOS": {
       "minimumSystemVersion": "11.0",
-      "infoPlist": "Info.plist"
+      "infoPlist": "Info.plist",
+      "signingIdentity": "Developer ID Application: EMRE YILDIRIM (UQYJQL787C)",
+      "hardenedRuntime": true
     }
   }
 }
