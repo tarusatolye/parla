@@ -72,6 +72,9 @@ namespace DisplayDimmer
         private readonly DispatcherTimer _saveDebounceTimer;
         private readonly DispatcherTimer _liveSyncTimer;
         private int _syncTickCounter;
+        private int _pendingTrayBrightDelta;
+        private int _pendingTrayTempDelta;
+        private int _trayScrollDispatchPending;
         private int _lastTrayRays = -1;
         private bool _lastTrayLight;
         private System.Windows.Shapes.Path _brightnessSunCore;
@@ -1910,7 +1913,6 @@ namespace DisplayDimmer
             _syncTickCounter++;
             if (!IsVisible && (_syncTickCounter % 4) != 0) return;
 
-            if (_mouseHook != null) _mouseHook.RefreshTrayRect();
             _displayManager.EnsureVisualAdjustmentsIntact();
             bool changed = _displayManager.SyncExternalBrightnessChanges();
             if (changed)
@@ -2740,21 +2742,21 @@ namespace DisplayDimmer
             if (e.IsOverTrayIcon && (e.Kind == MouseInputKind.WheelUp || e.Kind == MouseInputKind.WheelDown))
             {
                 bool up = (e.Kind == MouseInputKind.WheelUp);
-                bool ctrl = e.Ctrl;
-                Dispatcher.BeginInvoke(new Action(delegate
+                if (e.Ctrl)
                 {
-                    if (ctrl)
-                    {
-                        AdjustAllTemperatureByDelta(up ? 300 : -300);
-                    }
-                    else
-                    {
-                        int step = (_settings != null && _settings.TrayScrollStep >= 1 && _settings.TrayScrollStep <= 25)
-                            ? _settings.TrayScrollStep
-                            : 5;
-                        AdjustAllBrightnessByDelta(up ? step : -step);
-                    }
-                }));
+                    System.Threading.Interlocked.Add(ref _pendingTrayTempDelta, up ? 300 : -300);
+                }
+                else
+                {
+                    AppSettings s = _settings;
+                    int step = (s != null && s.TrayScrollStep >= 1 && s.TrayScrollStep <= 25) ? s.TrayScrollStep : 5;
+                    System.Threading.Interlocked.Add(ref _pendingTrayBrightDelta, up ? step : -step);
+                }
+                // Coalesce wheel ticks: DDC/CI is slow, so queue ONE drain instead of one UI job per notch.
+                if (System.Threading.Interlocked.Exchange(ref _trayScrollDispatchPending, 1) == 0)
+                {
+                    Dispatcher.BeginInvoke(new Action(DrainTrayScroll));
+                }
                 return true;
             }
 
@@ -2777,6 +2779,15 @@ namespace DisplayDimmer
                 return true;
             }
             return false;
+        }
+
+        private void DrainTrayScroll()
+        {
+            System.Threading.Interlocked.Exchange(ref _trayScrollDispatchPending, 0);
+            int t = System.Threading.Interlocked.Exchange(ref _pendingTrayTempDelta, 0);
+            int b = System.Threading.Interlocked.Exchange(ref _pendingTrayBrightDelta, 0);
+            if (t != 0) AdjustAllTemperatureByDelta(t);
+            if (b != 0) AdjustAllBrightnessByDelta(b);
         }
 
         private void AdjustAllBrightnessByDelta(int delta)

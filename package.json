@@ -1,7 +1,7 @@
 {
   "name": "parla",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Parla — Ekran parlaklığı, kontrast, renk sıcaklığı ve zamanlama uygulaması",
   "author": "tarusatolye <yazilim@tarus.tr>",
   "type": "module",

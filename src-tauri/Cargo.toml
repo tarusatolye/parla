@@ -1,6 +1,6 @@
 [package]
 name = "parla"
-version = "0.2.3"
+version = "0.2.4"
 description = "Parla — Ekran parlaklığı, kontrast, renk sıcaklığı ve zamanlama"
 authors = ["tarusatolye <yazilim@tarus.tr>"]
 license = "MIT"
