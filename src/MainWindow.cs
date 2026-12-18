@@ -75,6 +75,7 @@ namespace DisplayDimmer
         private int _pendingTrayBrightDelta;
         private int _pendingTrayTempDelta;
         private int _trayScrollDispatchPending;
+        private string _lastTopologySignature = "";
         private int _lastTrayRays = -1;
         private bool _lastTrayLight;
         private System.Windows.Shapes.Path _brightnessSunCore;
@@ -1163,16 +1164,40 @@ namespace DisplayDimmer
         }
 
         // --- Display Management ---
+        private string ComputeTopologySignature(List<DisplayDevice> devices)
+        {
+            if (devices == null || devices.Count == 0) return "";
+            List<string> parts = new List<string>();
+            foreach (DisplayDevice d in devices)
+            {
+                if (d != null && d.IsEnabled)
+                {
+                    parts.Add((d.DeviceName ?? "") + ":" + d.ControlMode);
+                }
+            }
+            parts.Sort(StringComparer.OrdinalIgnoreCase);
+            return string.Join("|", parts.ToArray());
+        }
+
         private void RefreshDisplaysAndReapply(bool showToast)
         {
+            string prevSig = _lastTopologySignature;
             RefreshDisplays(false);
-            _displayManager.ReapplySavedLevels(true);
+            string newSig = ComputeTopologySignature(_displayManager != null ? _displayManager.GetEnabledDisplaysSnapshot() : null);
+            _lastTopologySignature = newSig;
+            // Only force-reapply saved levels when monitor topology actually changed (connect/disconnect/wake),
+            // not on transient WM_DISPLAYCHANGE events from video playback or toast notifications.
+            if (!string.Equals(prevSig, newSig, StringComparison.Ordinal))
+            {
+                _displayManager.ReapplySavedLevels(true);
+            }
             SyncSlidersFromSelection();
         }
 
         private void RefreshDisplays(bool showToast)
         {
             List<DisplayDevice> devices = _displayManager.RefreshDisplays();
+            _lastTopologySignature = ComputeTopologySignature(devices);
             SyncDisplayOptionsFromSnapshot(devices);
             if (showToast) ShowToast(Strings.Get("StatusUpdated"));
         }
@@ -1925,15 +1950,6 @@ namespace DisplayDimmer
                 {
                     int pct = GetCurrentTrayBrightnessPercent();
                     UpdateDynamicBrightnessIcons(pct);
-                    if (!IsVisible && _settings.BrieflyShowOnLevelChange)
-                    {
-                        ShowOsdPopup(
-                            OsdMetricKind.Brightness,
-                            Strings.Get("Brightness"),
-                            ResolveTargetDisplayLabel("__ALL__", null),
-                            string.Format("{0}%", pct),
-                            pct / 100.0);
-                    }
                 }
             }
             else if (IsVisible && IconFactory.IsLightTaskbar() != _lastTrayLight)
@@ -2557,6 +2573,32 @@ namespace DisplayDimmer
             CloseFilterMenu();
             if (_settings.AutoHideFlyout && IsVisible)
             {
+                // Ignore transient focus steals caused by bottom-right Windows/WhatsApp toast notifications
+                // when the user did not click outside.
+                try
+                {
+                    if (Forms.Control.MouseButtons == Forms.MouseButtons.None)
+                    {
+                        IntPtr fg = NativeMethods.GetForegroundWindow();
+                        if (fg != IntPtr.Zero)
+                        {
+                            uint fgPid;
+                            NativeMethods.GetWindowThreadProcessId(fg, out fgPid);
+                            if (fgPid != 0)
+                            {
+                                using (System.Diagnostics.Process p = System.Diagnostics.Process.GetProcessById((int)fgPid))
+                                {
+                                    string pn = (p.ProcessName ?? "").ToLowerInvariant();
+                                    if (pn == "shellexperiencehost" || pn == "startmenuexperiencehost")
+                                    {
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
                 _lastDeactivatedUtc = DateTime.UtcNow;
                 Hide();
             }
@@ -2703,17 +2745,17 @@ namespace DisplayDimmer
             {
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
-                    if (_trayIcon != null)
+                    bool lightChanged = IconFactory.IsLightTaskbar() != _lastTrayLight;
+                    if (_trayIcon != null && lightChanged)
                     {
                         // Never dispose shared Icon instances returned by IconFactory.GetCachedBrightnessTrayIcon
                         _lastTrayRays = -1;
                         int curBright = _brightnessSlider != null ? (int)Math.Round(_brightnessSlider.Value) : 80;
                         UpdateDynamicBrightnessIcons(curBright);
                     }
-                    if (TarusPalette.NormalizeThemeId(_settings.ThemeMode) == "system" || IsWindowsFlyout)
+                    if (lightChanged && (TarusPalette.NormalizeThemeId(_settings.ThemeMode) == "system" || IsWindowsFlyout))
                     {
                         RebuildUiWithTheme();
-                        RefreshDisplays(false);
                         if (_settingsWindow != null) _settingsWindow.RefreshThemeFromSystem();
                     }
                 }));
