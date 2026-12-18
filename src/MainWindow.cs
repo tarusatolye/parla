@@ -1938,7 +1938,6 @@ namespace DisplayDimmer
             _syncTickCounter++;
             if (!IsVisible && (_syncTickCounter % 4) != 0) return;
 
-            _displayManager.EnsureVisualAdjustmentsIntact();
             bool changed = _displayManager.SyncExternalBrightnessChanges();
             if (changed)
             {

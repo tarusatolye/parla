@@ -105,6 +105,7 @@ namespace DisplayDimmer
         private readonly object _rampLock = new object();
         private readonly Dictionary<string, NativeMethods.RAMP> _originalRamps = new Dictionary<string, NativeMethods.RAMP>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, NativeMethods.RAMP> _appliedRamps = new Dictionary<string, NativeMethods.RAMP>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, DateTime> _lastRampReapplyUtc = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, DimmerOverlayWindow> _overlays = new Dictionary<string, DimmerOverlayWindow>(StringComparer.OrdinalIgnoreCase);
 
         public void CaptureOriginalRamp(string deviceName)
@@ -272,24 +273,36 @@ namespace DisplayDimmer
                 snapshot = new List<KeyValuePair<string, NativeMethods.RAMP>>(_appliedRamps);
             }
 
+            DateTime now = DateTime.UtcNow;
             foreach (KeyValuePair<string, NativeMethods.RAMP> kv in snapshot)
             {
+                DateTime lastReapply;
+                if (_lastRampReapplyUtc.TryGetValue(kv.Key, out lastReapply) &&
+                    (now - lastReapply).TotalSeconds < 12.0)
+                {
+                    continue;
+                }
+
                 IntPtr hdc = NativeMethods.CreateDC("DISPLAY", kv.Key, null, IntPtr.Zero);
                 if (hdc == IntPtr.Zero) continue;
                 try
                 {
                     NativeMethods.RAMP current = CreateEmptyRamp();
                     if (!NativeMethods.GetDeviceGammaRamp(hdc, ref current)) continue;
+                    if (current.Red[255] == 0 && current.Green[255] == 0 && current.Blue[255] == 0) continue;
 
                     NativeMethods.RAMP expected = kv.Value;
+                    // Only re-apply if Windows/DWM actually wiped the LUT by a large margin (>4096),
+                    // preventing constant NVIDIA/DWM LUT reloads during toast notifications & MPO changes.
                     bool drifted =
-                        Math.Abs(current.Red[128] - expected.Red[128]) > 512 ||
-                        Math.Abs(current.Green[128] - expected.Green[128]) > 512 ||
-                        Math.Abs(current.Blue[128] - expected.Blue[128]) > 512 ||
-                        Math.Abs(current.Red[255] - expected.Red[255]) > 512 ||
-                        Math.Abs(current.Blue[255] - expected.Blue[255]) > 512;
+                        Math.Abs(current.Red[128] - expected.Red[128]) > 4096 ||
+                        Math.Abs(current.Green[128] - expected.Green[128]) > 4096 ||
+                        Math.Abs(current.Blue[128] - expected.Blue[128]) > 4096 ||
+                        Math.Abs(current.Red[255] - expected.Red[255]) > 4096 ||
+                        Math.Abs(current.Blue[255] - expected.Blue[255]) > 4096;
                     if (drifted)
                     {
+                        _lastRampReapplyUtc[kv.Key] = now;
                         NativeMethods.SetDeviceGammaRamp(hdc, ref expected);
                     }
                 }
