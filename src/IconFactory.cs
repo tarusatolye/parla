@@ -142,8 +142,7 @@ namespace DisplayDimmer
         }
 
         /// <summary>
-        /// Renders the app icon (.ico) with a sleek minimalist dark squircle backdrop and bold edge-filling white logo inside
-        /// so it appears large and sharp on Windows Taskbar, Desktop, and Explorer.
+        /// Renders the app icon (.ico): black eclipse logo on the Parla yellow squircle, the same badge tHub shows.
         /// </summary>
         public static Bitmap RenderAppBadgeBitmap(int size)
         {
@@ -157,35 +156,19 @@ namespace DisplayDimmer
                 g.CompositingQuality = CompositingQuality.HighQuality;
                 g.Clear(System.Drawing.Color.Transparent);
 
-                float s = size;
-                float pad = s <= 24 ? 0f : 0.5f;
-                float radius = s * 0.22f;
-                RectangleF bgRect = new RectangleF(pad, pad, s - pad * 2f, s - pad * 2f);
-
-                using (GraphicsPath bgPath = CreateRoundedRect(bgRect, radius))
+                using (GraphicsPath bgPath = CreateRoundedRect(new RectangleF(0, 0, size, size), size * 0.22f))
+                using (System.Drawing.SolidBrush bgBrush = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(255, 250, 204, 21)))
                 {
-                    using (System.Drawing.Drawing2D.LinearGradientBrush bgBrush = new System.Drawing.Drawing2D.LinearGradientBrush(
-                        new PointF(0, 0),
-                        new PointF(s, s),
-                        System.Drawing.Color.FromArgb(255, 33, 36, 41),
-                        System.Drawing.Color.FromArgb(255, 21, 23, 27)))
-                    {
-                        g.FillPath(bgBrush, bgPath);
-                    }
-
-                    using (System.Drawing.Pen borderPen = new System.Drawing.Pen(
-                        System.Drawing.Color.FromArgb(255, 59, 66, 78), Math.Max(1.0f, s * 0.025f)))
-                    {
-                        g.DrawPath(borderPen, bgPath);
-                    }
+                    g.FillPath(bgBrush, bgPath);
                 }
 
+                // Small sizes get a larger logo so the sun rays stay readable on the taskbar.
                 Rectangle srcBounds = GetTrimmedContentBounds(src);
-                int innerPad = (int)Math.Round(s * 0.08f);
+                int innerPad = (int)Math.Round(size * (size <= 32 ? 0.1f : 0.1875f));
                 Rectangle avail = new Rectangle(innerPad, innerPad, Math.Max(1, size - innerPad * 2), Math.Max(1, size - innerPad * 2));
                 Rectangle logoRect = FitAspectCentered(avail, srcBounds.Width, srcBounds.Height);
 
-                DrawTintedImage(g, src, srcBounds, logoRect, System.Drawing.Color.FromArgb(255, 248, 248, 250));
+                DrawTintedImage(g, src, srcBounds, logoRect, System.Drawing.Color.Black);
             }
             return bmp;
         }
