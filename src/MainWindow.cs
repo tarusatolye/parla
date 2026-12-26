@@ -1938,6 +1938,10 @@ namespace DisplayDimmer
             _syncTickCounter++;
             if (!IsVisible && (_syncTickCounter % 4) != 0) return;
 
+            if ((_syncTickCounter % 12) == 0)
+            {
+                _displayManager.EnsureVisualAdjustmentsIntact();
+            }
             bool changed = _displayManager.SyncExternalBrightnessChanges();
             if (changed)
             {
@@ -2853,6 +2857,38 @@ namespace DisplayDimmer
                 int avgB = (int)Math.Round((double)sumB / enabled.Count);
                 ShowOsdPopup(OsdMetricKind.Brightness, Strings.Get("Brightness"), ResolveTargetDisplayLabel("__ALL__", enabled), string.Format("{0}%", avgB), avgB / 100.0);
             }
+        }
+
+        // --- Local pipe (tMasa); called from pipe threads ---
+        public string AnswerLocalRequest(byte[] raw)
+        {
+            return LocalCommands.Answer(
+                raw,
+                _displayManager.GetEnabledDisplaysSnapshot,
+                delegate(string id, int percent)
+                {
+                    DispatcherOperation op = Dispatcher.BeginInvoke(new Action(delegate { SetBrightnessFromLocalRequest(id, percent); }));
+                    if (op.Wait(TimeSpan.FromSeconds(2)) == DispatcherOperationStatus.Completed) return true;
+                    op.Abort(); // window busy: do not apply it later, after the caller was told it failed
+                    return false;
+                },
+                delegate { Dispatcher.BeginInvoke(new Action(delegate { ShowAndActivateFlyout(false); })); });
+        }
+
+        private void SetBrightnessFromLocalRequest(string id, int percent)
+        {
+            foreach (DisplayDevice d in _displayManager.ResolveTargets(id, null))
+            {
+                _displayManager.SetBrightness(d, percent);
+            }
+            SyncSlidersFromSelection();
+            PresetItem activeMode = GetActivePreset();
+            if (activeMode != null)
+            {
+                activeMode.Brightness = (int)Math.Round(_brightnessSlider.Value);
+                activeMode.ApplyBrightness = true;
+            }
+            ScheduleSettingsSave();
         }
 
         private void AdjustAllTemperatureByDelta(int deltaKelvin)

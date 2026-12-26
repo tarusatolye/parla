@@ -322,6 +322,7 @@ namespace DisplayDimmer
         public bool KeepBrightnessDifferencesInGroup { get; set; }
         public bool ExtraSoftwareDimmingProtection { get; set; }
         public bool UseEnhancedSoftwareDimming { get; set; }
+        public bool UseOverlayForTemperature { get; set; }
 
         // Flyout section visibility filters
         public bool ShowDisplaysInMainWindow { get; set; }
@@ -375,6 +376,7 @@ namespace DisplayDimmer
             KeepBrightnessDifferencesInGroup = false;
             ExtraSoftwareDimmingProtection = true;
             UseEnhancedSoftwareDimming = true;
+            UseOverlayForTemperature = false;
 
             ShowDisplaysInMainWindow = true;
             ShowBrightnessInMainWindow = true;
@@ -756,11 +758,7 @@ namespace DisplayDimmer
                 settings.EnsureDefaults();
             }
 
-            if (settings.StartWithWindows)
-            {
-                SetStartupEnabled(true, settings.StartInTray);
-            }
-            else
+            if (!settings.StartWithWindows)
             {
                 settings.StartWithWindows = IsStartupEnabled();
             }
@@ -825,11 +823,17 @@ namespace DisplayDimmer
                         try { exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName; } catch { }
                         if (string.IsNullOrEmpty(exePath)) exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
                         string arg = startInTray ? " --minimized" : "";
+                        if (StartupTask.Enable(exePath, arg.Trim()))
+                        {
+                            key.DeleteValue(AppRunValueName, false);
+                            return true;
+                        }
                         key.SetValue(AppRunValueName, "\"" + exePath + "\"" + arg);
                         EnsureStartupApproved(AppRunValueName);
                     }
                     else
                     {
+                        StartupTask.Disable();
                         if (key.GetValue(AppRunValueName) != null)
                         {
                             key.DeleteValue(AppRunValueName, false);

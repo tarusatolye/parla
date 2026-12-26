@@ -2340,6 +2340,7 @@ namespace DisplayDimmer
             StackPanel enhSp = new StackPanel();
             enhSp.Children.Add(CreateGroupTitle(Strings.Get("AdvancedTitle"), ""));
             enhSp.Children.Add(CreateModernCheckRow(Strings.Get("UseEnhancedDimming"), _draft.UseEnhancedSoftwareDimming, delegate(bool v) { _draft.UseEnhancedSoftwareDimming = v; CommitNow(false); }));
+            enhSp.Children.Add(CreateModernCheckRow(Strings.Get("UseOverlayForTemp"), _draft.UseOverlayForTemperature, delegate(bool v) { _draft.UseOverlayForTemperature = v; CommitNow(true); }));
             enhCard.Child = enhSp;
             root.Children.Add(enhCard);
         }
@@ -2586,7 +2587,7 @@ namespace DisplayDimmer
             });
             nameLine.Children.Add(new TextBlock
             {
-                Text = "  0.2.6",
+                Text = "  0.2.7",
                 Foreground = new SolidColorBrush(_pal.TextMuted),
                 FontFamily = TarusPalette.MonoFont,
                 FontSize = 11.5,

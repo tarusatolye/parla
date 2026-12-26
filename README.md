@@ -36,6 +36,7 @@
   - `Cihazlar arası geçiş` (giriş döndürme), `Belirli cihaza geçiş` (aynı monitörde her cihaza ayrı kısayol) ve `Önceki cihaza geçiş`
 - **Taşınabilir (`portable.flag`) Modu**: `Parla.exe` yanında `portable.flag` varsa tüm ayarlar `.exe` yanındaki `data` klasöründe saklanır.
 - **Çift Dil ve Tema**: 9 Tarus teması (Sistem dahil), özel vurgu rengi ve anında **Türkçe / English** dil desteği.
+- **Yerel Bağlantı**: Uygulama açıkken aynı bilgisayardaki programlar da parlaklığı okuyup değiştirebilir: [yerel bağlantı](docs/yerel-baglanti.md).
 
 ### ◢ Kurulum
 

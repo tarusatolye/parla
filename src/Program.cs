@@ -55,34 +55,26 @@ namespace DisplayDimmer
                 try { NativeMethods.SetProcessDPIAware(); } catch { }
             }
 
+            bool startMinimized = args != null && Array.Exists(args, a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
             uint showMsg = NativeMethods.RegisterWindowMessage(ShowInstanceMessageName);
             bool createdNew;
             using (Mutex mutex = new Mutex(true, SingleInstanceMutexName, out createdNew))
             {
                 if (!createdNew)
                 {
+                    if (startMinimized) return;
                     NativeMethods.PostMessage((IntPtr)NativeMethods.HWND_BROADCAST, showMsg, IntPtr.Zero, IntPtr.Zero);
                     return;
                 }
 
-                bool startMinimized = false;
-                if (args != null)
-                {
-                    foreach (string arg in args)
-                    {
-                        if (string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase))
-                        {
-                            startMinimized = true;
-                        }
-                    }
-                }
-
                 AppSettings settings = SettingsManager.Load();
+                if (settings.StartWithWindows) ThreadPool.QueueUserWorkItem(delegate { SettingsManager.SetStartupEnabled(true, settings.StartInTray); });
 
                 Application app = new Application();
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
                 MainWindow window = new MainWindow(settings, showMsg, startMinimized);
+                LocalPipe.Start(window.AnswerLocalRequest);
                 if (!startMinimized)
                 {
                     window.Show();

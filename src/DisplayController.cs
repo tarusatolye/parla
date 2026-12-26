@@ -707,6 +707,8 @@ namespace DisplayDimmer
 
                         bool swContrast = true;
 
+                        bool useOverlayTemp = _settings != null && _settings.UseOverlayForTemperature;
+
                         _gammaManager.ApplyVisualAdjustment(
                             dev.DeviceName,
                             dev.Bounds,
@@ -715,7 +717,8 @@ namespace DisplayDimmer
                             effectiveBright,
                             swContrast,
                             dev.Contrast,
-                            enhanced);
+                            enhanced,
+                            useOverlayTemp);
                     }
                 }
 

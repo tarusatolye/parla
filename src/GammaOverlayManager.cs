@@ -143,12 +143,36 @@ namespace DisplayDimmer
             int softwareContrastPercent,
             bool useEnhancedOverlay)
         {
+            ApplyVisualAdjustment(
+                deviceName,
+                bounds,
+                temperatureKelvin,
+                applySoftwareBrightness,
+                softwareBrightnessPercent,
+                applySoftwareContrast,
+                softwareContrastPercent,
+                useEnhancedOverlay,
+                false);
+        }
+
+        public void ApplyVisualAdjustment(
+            string deviceName,
+            NativeMethods.RECT bounds,
+            int temperatureKelvin,
+            bool applySoftwareBrightness,
+            int softwareBrightnessPercent,
+            bool applySoftwareContrast,
+            int softwareContrastPercent,
+            bool useEnhancedOverlay,
+            bool useOverlayForTemperature)
+        {
             if (string.IsNullOrEmpty(deviceName)) return;
 
             CaptureOriginalRamp(deviceName);
 
+            int lutTemp = useOverlayForTemperature ? 6500 : temperatureKelvin;
             double rMul, gMul, bMul;
-            KelvinToRgbMultipliers(temperatureKelvin, out rMul, out gMul, out bMul);
+            KelvinToRgbMultipliers(lutTemp, out rMul, out gMul, out bMul);
 
             double requestedBrightness = applySoftwareBrightness
                 ? Math.Max(0.06, Math.Min(1.0, softwareBrightnessPercent / 100.0))
@@ -172,7 +196,7 @@ namespace DisplayDimmer
             int effectiveContrast = applySoftwareContrast ? softwareContrastPercent : 50;
 
             bool isNeutral =
-                Math.Abs(temperatureKelvin - 6500) <= 50 &&
+                Math.Abs(lutTemp - 6500) <= 50 &&
                 !applySoftwareBrightness &&
                 effectiveContrast == 50;
 
@@ -209,21 +233,20 @@ namespace DisplayDimmer
                 }
             }
 
-            // If SetDeviceGammaRamp failed and enhanced overlay is allowed, fall back to overlay
+            // If SetDeviceGammaRamp failed (or overlay temperature mode is enabled), apply tint via overlay
             Color overlayTint = Colors.Black;
-            if (!gammaSucceeded && useEnhancedOverlay)
+            if ((!gammaSucceeded && useEnhancedOverlay) || (useOverlayForTemperature && Math.Abs(temperatureKelvin - 6500) > 150))
             {
-                if (applySoftwareBrightness)
+                if (!gammaSucceeded && applySoftwareBrightness)
                 {
                     overlayAlpha = 1.0 - requestedBrightness;
                 }
                 if (Math.Abs(temperatureKelvin - 6500) > 150)
                 {
-                    // Gentle warm or cool tint via overlay if hardware gamma ramp is blocked
-                    double strength = Math.Min(0.32, Math.Abs(temperatureKelvin - 6500) / 3800.0 * 0.30);
+                    double strength = Math.Min(0.30, Math.Abs(temperatureKelvin - 6500) / 3800.0 * 0.28);
                     if (temperatureKelvin < 6500)
                     {
-                        overlayTint = Color.FromRgb(255, 140, 30);
+                        overlayTint = Color.FromRgb(255, 145, 35);
                     }
                     else
                     {
@@ -295,14 +318,20 @@ namespace DisplayDimmer
                     // Only re-apply if Windows/DWM actually wiped the LUT by a large margin (>4096),
                     // preventing constant NVIDIA/DWM LUT reloads during toast notifications & MPO changes.
                     bool drifted =
-                        Math.Abs(current.Red[128] - expected.Red[128]) > 4096 ||
-                        Math.Abs(current.Green[128] - expected.Green[128]) > 4096 ||
-                        Math.Abs(current.Blue[128] - expected.Blue[128]) > 4096 ||
-                        Math.Abs(current.Red[255] - expected.Red[255]) > 4096 ||
-                        Math.Abs(current.Blue[255] - expected.Blue[255]) > 4096;
+                        Math.Abs(current.Red[128] - expected.Red[128]) > 3072 ||
+                        Math.Abs(current.Green[128] - expected.Green[128]) > 3072 ||
+                        Math.Abs(current.Blue[128] - expected.Blue[128]) > 3072 ||
+                        Math.Abs(current.Red[255] - expected.Red[255]) > 3072 ||
+                        Math.Abs(current.Blue[255] - expected.Blue[255]) > 3072;
                     if (drifted)
                     {
                         _lastRampReapplyUtc[kv.Key] = now;
+                        // 1-LSB ping-pong forces Windows DWM to accept re-applying an identical LUT after Alt+Tab/toast resets.
+                        if (expected.Red != null && expected.Red.Length > 255)
+                        {
+                            expected.Red[255] = (ushort)(expected.Red[255] ^ 1);
+                            lock (_rampLock) { _appliedRamps[kv.Key] = expected; }
+                        }
                         NativeMethods.SetDeviceGammaRamp(hdc, ref expected);
                     }
                 }

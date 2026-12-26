@@ -27,6 +27,7 @@ $Sources = @(
     (Join-Path $SrcDir "IconFactory.cs"),
     (Join-Path $SrcDir "Localization.cs"),
     (Join-Path $SrcDir "SettingsManager.cs"),
+    (Join-Path $SrcDir "StartupTask.cs"),
     (Join-Path $SrcDir "GammaOverlayManager.cs"),
     (Join-Path $SrcDir "DisplayController.cs"),
     (Join-Path $SrcDir "AutomationEngine.cs"),
@@ -38,6 +39,8 @@ $Sources = @(
     (Join-Path $SrcDir "TestScreenWindow.cs"),
     (Join-Path $SrcDir "SettingsWindow.cs"),
     (Join-Path $SrcDir "MainWindow.cs"),
+    (Join-Path $SrcDir "LocalCommands.cs"),
+    (Join-Path $SrcDir "LocalPipe.cs"),
     (Join-Path $SrcDir "Program.cs")
 )
 

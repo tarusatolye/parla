@@ -36,6 +36,7 @@
   - `Cycle input source`, `Switch to specific input` (bind separate keys to devices on the same monitor), and `Switch to previous input`
 - **Portable Mode (`portable.flag`)**: When `portable.flag` exists next to `Parla.exe`, all settings are stored in a local `data` folder instead of `%APPDATA%`.
 - **Bilingual & Themed**: 9 Tarus themes (including Windows System), custom accent colors, and instant **Turkish / English** switching.
+- **Local connection**: while the app is open, other programs on the same computer can also read and change the brightness: [details (Turkish)](docs/yerel-baglanti.md).
 
 ### ◢ Install
 

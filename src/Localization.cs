@@ -196,6 +196,7 @@ namespace DisplayDimmer
             { "AutomationDesc", "Otomasyonları ve klavye kısayollarını açın veya kapatın." },
             { "AdvancedTitle", "Gelişmiş" },
             { "UseEnhancedDimming", "Gelişmiş yazılımsal karartmayı kullan (Gamma + Overlay)" },
+            { "UseOverlayForTemp", "Renk sıcaklığını katmanla uygula (Alt+Tab sıfırlamasını önler)" },
             { "LocalAutomationTitle", "Yerel otomasyon (CLI)" },
             { "LocalAutomationDesc", "Ekranlarınızı betikler ve komut satırı araçlarıyla kontrol edin:" },
 
@@ -415,6 +416,7 @@ namespace DisplayDimmer
             { "AutomationDesc", "Turn automation and keyboard shortcuts on or off." },
             { "AdvancedTitle", "Advanced" },
             { "UseEnhancedDimming", "Use enhanced software dimming (Gamma + Overlay)" },
+            { "UseOverlayForTemp", "Apply color temperature via overlay (prevents Alt+Tab reset)" },
             { "LocalAutomationTitle", "Local automation (CLI)" },
             { "LocalAutomationDesc", "Control your displays with scripts and command-line tools:" },
 
